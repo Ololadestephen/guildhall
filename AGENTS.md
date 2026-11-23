@@ -16,7 +16,7 @@ Gno realm + package for the gno.land Gnome Tavern hackathon. Target: Onyx testne
 - After addpkg, wait for gpao to enable the package (https://gpas.latest.testnets.gno.land) before calling it.
 - Name: "Guildhall". Never prefix the name with "Gno" or use official gno.land branding.
 - Commit always: after every working change (a passing test, a new function, a doc section), make a small
-  conventional commit (feat:, fix:, test:, docs:, chore:) and push it. Don't batch a day's work into one commit,
+  conventional commit (feat:, fix:, test:, docs:, chore:). Do NOT push or change repo visibility until the owner explicitly says so. Don't batch a day's work into one commit,
   and don't add an AI co-author line.
 - Never commit notes or private files. Your scratch notes go in notes/ (gitignored). Before every commit, stage
   files by path (no `git add -A` or `git add .`) and check `git diff --cached --name-only`: nothing from notes/,
