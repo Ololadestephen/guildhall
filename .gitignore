@@ -1,0 +1,21 @@
+# notes and private files: never committed
+notes/
+*.notes.md
+NOTES.md
+private/
+*.private.*
+.env
+.env.*
+*.mnemonic
+*.key
+*.pem
+keys/
+# tool state
+.desloppify/
+.desloppify-mirror/
+scorecard.png
+.claude/settings.local.json
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
