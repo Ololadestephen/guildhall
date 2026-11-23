@@ -10,6 +10,7 @@ import (
 	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
+	"gno.land/p/nt/ufmt/v0"
 	"gno.land/p/nt/urequire/v0"
 	"gno.land/p/nym-ololade001/guild/v0"
 )
@@ -36,6 +37,7 @@ func realmAddr() address {
 
 func resetTestState() {
 	quests = avl.NewTree()
+	active = avl.NewTree()
 	profiles = avl.NewTree()
 	questSeq = 0
 	escrowTotal = 0
@@ -70,6 +72,7 @@ func TestPost(cur realm, t *testing.T) {
 	id := Post(cross(cur), "Test quest", "do the thing", lease, review, deadline)
 	uassert.Equal(t, uint64(1), id)
 	uassert.Equal(t, questReward, escrowTotal)
+	uassert.Equal(t, 1, active.Size())
 
 	q := mustQuestTest(t, id)
 	uassert.Equal(t, poster, q.Poster)
@@ -160,6 +163,7 @@ func TestHappyPath(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(0), escrowTotal)
 	uassert.Equal(t, questReward, paidTotal)
 	uassert.Equal(t, int64(0), balanceOf(realmAddr()))
+	uassert.Equal(t, 0, active.Size(), "paid quest leaves active")
 
 	q := mustQuestTest(t, id)
 	uassert.True(t, q.Status == guild.Paid)
@@ -288,6 +292,7 @@ func TestRefund(cur realm, t *testing.T) {
 	Refund(cross(cur), id)
 	uassert.Equal(t, posterBefore+questReward, balanceOf(poster))
 	uassert.Equal(t, int64(0), escrowTotal)
+	uassert.Equal(t, 0, active.Size(), "refunded quest leaves active")
 	uassert.True(t, mustQuestTest(t, id).Status == guild.Refunded)
 }
 
@@ -347,6 +352,7 @@ func TestCancel(cur realm, t *testing.T) {
 	uassert.True(t, mustQuestTest(t, id).Status == guild.Cancelled)
 	uassert.Equal(t, posterBefore+questReward, balanceOf(poster))
 	uassert.Equal(t, int64(0), escrowTotal)
+	uassert.Equal(t, 0, active.Size(), "cancelled quest leaves active")
 }
 
 func TestCancel_RejectedAfterClaim(cur realm, t *testing.T) {
@@ -561,4 +567,86 @@ func TestRender_EscapesMaliciousInput(cur realm, t *testing.T) {
 	page := Render("q/1")
 	uassert.False(t, strings.Contains(page, "<script>"), "raw html in page")
 	uassert.False(t, strings.Contains(page, "](javascript:"), "live js link in page")
+}
+
+func TestQuestKeyOrdering(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.IssueCoins(realmAddr(), ugnot(questReward*11))
+	testing.SetRealm(testing.NewUserRealm(poster))
+	for i := 1; i <= 11; i++ {
+		testing.SetOriginSend(ugnot(questReward))
+		Post(cross(cur), ufmt.Sprintf("Quest %d", i), "", lease, review, deadline)
+	}
+	uassert.Equal(t, 11, active.Size())
+
+	// AVL keys iterate in numeric id order: 2 comes before 10.
+	prev := uint64(0)
+	active.Iterate("", "", func(key string, value any) bool {
+		q := value.(*guild.Quest)
+		uassert.True(t, q.ID > prev, "iteration order is numeric")
+		prev = q.ID
+		return false
+	})
+
+	board := Render("")
+	i2 := strings.Index(board, "Quest 2")
+	i10 := strings.Index(board, "Quest 10")
+	uassert.True(t, i2 >= 0 && i10 >= 0, "both quests listed")
+	uassert.True(t, i2 < i10, "quest 2 is listed before quest 10")
+
+	page := Render("q/10")
+	uassert.True(t, strings.Contains(page, "Quest 10"), "quest 10 page renders")
+}
+
+func TestRender_AbsoluteLinks(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.IssueCoins(realmAddr(), ugnot(questReward))
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(ugnot(questReward))
+	id := Post(cross(cur), "Link quest", "", lease, review, deadline)
+
+	testing.SetRealm(testing.NewUserRealm(worker))
+	testing.SetOriginSend(nil)
+	Claim(cross(cur), id)
+
+	board := Render("")
+	uassert.True(t, strings.Contains(board, "(/r/nym-ololade001/guildhall/v1:q/1)"), "absolute quest link")
+	uassert.True(t, strings.Contains(board, "(/r/nym-ololade001/guildhall/v1:u/"+worker.String()+")"), "absolute worker link")
+	uassert.True(t, strings.Contains(board, "(/r/nym-ololade001/guildhall/v1:about)"), "absolute about link")
+
+	page := Render("q/1")
+	uassert.True(t, strings.Contains(page, "(/r/nym-ololade001/guildhall/v1:u/"+poster.String()+")"), "absolute poster link")
+	uassert.True(t, strings.Contains(page, "](/r/nym-ololade001/guildhall/v1)"), "absolute board link")
+
+	profile := Render("u/" + poster.String())
+	uassert.True(t, strings.Contains(profile, "(/r/nym-ololade001/guildhall/v1:q/1)"), "absolute quest link in profile")
+
+	nf := Render("q/404")
+	uassert.True(t, strings.Contains(nf, "](/r/nym-ololade001/guildhall/v1)"), "absolute board link in 404")
+}
+
+func TestBoard_DropsTerminalQuests(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.IssueCoins(realmAddr(), ugnot(questReward*2))
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(ugnot(questReward))
+	Post(cross(cur), "Stays open", "", lease, review, deadline)
+	testing.SetOriginSend(ugnot(questReward))
+	id2 := Post(cross(cur), "Gets cancelled", "", lease, review, deadline)
+	uassert.Equal(t, 2, active.Size())
+
+	Cancel(cross(cur), id2)
+	uassert.Equal(t, 1, active.Size())
+
+	board := Render("")
+	uassert.True(t, strings.Contains(board, "Stays open"), "open quest stays on board")
+	uassert.False(t, strings.Contains(board, "Gets cancelled"), "cancelled quest leaves board")
+	uassert.True(t, strings.Contains(board, "1 open quests"), "open count drops")
+
+	// The quest page still renders for terminal quests.
+	page := Render("q/2")
+	uassert.True(t, strings.Contains(page, "cancelled"), "terminal quest page renders")
 }

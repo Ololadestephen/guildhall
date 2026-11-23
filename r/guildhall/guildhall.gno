@@ -20,8 +20,11 @@ import (
 
 var (
 	// quests maps a zero-padded decimal quest id to *guild.Quest. The
-	// padding keeps AVL iteration in id order.
+	// fixed-width padding keeps AVL iteration in numeric id order.
 	quests = avl.NewTree()
+	// active holds the same keys for quests that are not in a terminal
+	// state, so the board never walks paid, refunded or cancelled rows.
+	active = avl.NewTree()
 	// profiles maps an address string to *profile.
 	profiles = avl.NewTree()
 
@@ -63,6 +66,7 @@ func Post(cur realm, title, spec string, leaseBlocks, reviewBlocks, deadline int
 		panic(err)
 	}
 	quests.Set(questKey(id), q)
+	active.Set(questKey(id), q)
 	escrowTotal += q.Reward
 	p := getProfile(poster)
 	p.Posted++
@@ -143,6 +147,7 @@ func Refund(cur realm, id uint64) {
 	if err := q.Refund(caller, runtime.ChainHeight()); err != nil {
 		panic(err)
 	}
+	active.Remove(questKey(id))
 	escrowTotal -= q.Reward
 	pay(cur, q.Poster, q.Reward)
 	chain.Emit("QuestRefunded",
@@ -158,6 +163,7 @@ func Cancel(cur realm, id uint64) {
 	if err := q.Cancel(caller, runtime.ChainHeight()); err != nil {
 		panic(err)
 	}
+	active.Remove(questKey(id))
 	escrowTotal -= q.Reward
 	pay(cur, q.Poster, q.Reward)
 	chain.Emit("QuestCancelled",
@@ -168,6 +174,7 @@ func Cancel(cur realm, id uint64) {
 
 // payQuest settles a Paid quest: state and totals move before coins do.
 func payQuest(cur realm, q *guild.Quest) {
+	active.Remove(questKey(q.ID))
 	recordPayout(q)
 	pay(cur, q.Worker, q.Reward)
 	auto := "false"
@@ -229,7 +236,13 @@ func findProfile(addr address) *profile {
 	return p
 }
 
-// questKey zero-pads the id so AVL keys iterate in numeric order.
+// questKey zero-pads the id to a fixed 20 digits so AVL keys iterate in
+// numeric order ("2" sorts before "10"). ufmt's width flag is a no-op for
+// ints, so the padding is built by hand.
 func questKey(id uint64) string {
-	return ufmt.Sprintf("%020d", id)
+	s := strconv.FormatUint(id, 10)
+	for len(s) < 20 {
+		s = "0" + s
+	}
+	return s
 }

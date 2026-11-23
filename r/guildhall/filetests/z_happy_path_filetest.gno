@@ -51,8 +51,8 @@ func main(cur realm) {
 //
 // - **Status:** paid
 // - **Reward:** 5 GNOT
-// - **Poster:** [g1wphhxar9wf047h6lta047h6lta047h6l054qau](:u/g1wphhxar9wf047h6lta047h6lta047h6l054qau)
-// - **Worker:** [g1wahhy6m9wf047h6lta047h6lta047h6ltyyhl8](:u/g1wahhy6m9wf047h6lta047h6lta047h6ltyyhl8)
+// - **Poster:** [g1wphhxar9wf047h6lta047h6lta047h6l054qau](/r/nym-ololade001/guildhall/v1:u/g1wphhxar9wf047h6lta047h6lta047h6l054qau)
+// - **Worker:** [g1wahhy6m9wf047h6lta047h6lta047h6ltyyhl8](/r/nym-ololade001/guildhall/v1:u/g1wahhy6m9wf047h6lta047h6lta047h6ltyyhl8)
 // - **Lease:** 600 blocks
 // - **Review window:** 1200 blocks
 // - **Deadline:** block 20000

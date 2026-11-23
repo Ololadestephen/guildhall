@@ -37,7 +37,7 @@ func Render(path string) string {
 func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 	h := runtime.ChainHeight()
 	var open, live []*guild.Quest
-	quests.Iterate("", "", func(_ string, value any) bool {
+	active.Iterate("", "", func(_ string, value any) bool {
 		q, ok := value.(*guild.Quest)
 		if !ok || q == nil {
 			return false
@@ -65,8 +65,8 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 		b.WriteString("| Quest | Reward | Lease | Deadline |\n")
 		b.WriteString("|---|---|---|---|\n")
 		for _, q := range open {
-			b.WriteString(ufmt.Sprintf("| [%s](:q/%d) | %s | %d blocks | %d |\n",
-				sanitize.TableCell(q.Title), q.ID, formatGNOT(q.Reward), q.LeaseBlocks, q.Deadline))
+			b.WriteString(ufmt.Sprintf("| [%s](%s:q/%d) | %s | %d blocks | %d |\n",
+				sanitize.TableCell(q.Title), realmURL, q.ID, formatGNOT(q.Reward), q.LeaseBlocks, q.Deadline))
 		}
 		b.WriteString("\n")
 	}
@@ -74,18 +74,18 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 	if len(live) > 0 {
 		b.WriteString("## In progress\n\n")
 		for _, q := range live {
-			who := ufmt.Sprintf("[%s](:u/%s)", q.Worker.String(), q.Worker.String())
+			who := ufmt.Sprintf("[%s](%s:u/%s)", q.Worker.String(), realmURL, q.Worker.String())
 			if q.Status == guild.Claimed {
-				b.WriteString(ufmt.Sprintf("- [%s](:q/%d) — claimed by %s, lease ends at block %d\n",
-					sanitize.InlineText(q.Title), q.ID, who, q.LeaseEnd))
+				b.WriteString(ufmt.Sprintf("- [%s](%s:q/%d) — claimed by %s, lease ends at block %d\n",
+					sanitize.InlineText(q.Title), realmURL, q.ID, who, q.LeaseEnd))
 			} else {
-				b.WriteString(ufmt.Sprintf("- [%s](:q/%d) — submitted by %s, review ends at block %d\n",
-					sanitize.InlineText(q.Title), q.ID, who, q.ReviewEnd()))
+				b.WriteString(ufmt.Sprintf("- [%s](%s:q/%d) — submitted by %s, review ends at block %d\n",
+					sanitize.InlineText(q.Title), realmURL, q.ID, who, q.ReviewEnd()))
 			}
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("[About Guildhall](about)\n")
+	b.WriteString(ufmt.Sprintf("[About Guildhall](%s:about)\n", realmURL))
 	res.Write(b.String())
 }
 
@@ -108,9 +108,9 @@ func questHandler(res *mux.ResponseWriter, req *mux.Request) {
 	b.WriteString(ufmt.Sprintf("# %s\n\n", sanitize.InlineText(q.Title)))
 	b.WriteString(ufmt.Sprintf("- **Status:** %s\n", st.String()))
 	b.WriteString(ufmt.Sprintf("- **Reward:** %s\n", formatGNOT(q.Reward)))
-	b.WriteString(ufmt.Sprintf("- **Poster:** [%s](:u/%s)\n", q.Poster.String(), q.Poster.String()))
+	b.WriteString(ufmt.Sprintf("- **Poster:** [%s](%s:u/%s)\n", q.Poster.String(), realmURL, q.Poster.String()))
 	if q.Worker.IsValid() {
-		b.WriteString(ufmt.Sprintf("- **Worker:** [%s](:u/%s)\n", q.Worker.String(), q.Worker.String()))
+		b.WriteString(ufmt.Sprintf("- **Worker:** [%s](%s:u/%s)\n", q.Worker.String(), realmURL, q.Worker.String()))
 	}
 	b.WriteString(ufmt.Sprintf("- **Lease:** %d blocks", q.LeaseBlocks))
 	if q.Status == guild.Claimed {
@@ -212,7 +212,7 @@ func writeIDList(b *strings.Builder, label string, ids []uint64) {
 		start = 0
 	}
 	for i := len(ids) - 1; i >= start; i-- {
-		b.WriteString(ufmt.Sprintf("- [quest %d](:q/%d)\n", ids[i], ids[i]))
+		b.WriteString(ufmt.Sprintf("- [quest %d](%s:q/%d)\n", ids[i], realmURL, ids[i]))
 	}
 }
 
@@ -255,12 +255,12 @@ the realm pays whoever does the work, human or agent.
 import "gno.land/p/nym-ololade001/guild/v0"
 ` + "```" + `
 
-[Back to the board](/r/nym-ololade001/guildhall/v1)
+[Back to the board](` + realmURL + `)
 `)
 }
 
 func notFoundHandler(res *mux.ResponseWriter, req *mux.Request) {
-	res.Write("# Not found\n\nNothing lives at this path. [Back to the board](/r/nym-ololade001/guildhall/v1)\n")
+	res.Write("# Not found\n\nNothing lives at this path. [Back to the board](" + realmURL + ")\n")
 }
 
 // questCommands lists the gnokey calls that make sense right now.
