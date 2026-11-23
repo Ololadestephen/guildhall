@@ -66,7 +66,7 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 		b.WriteString("|---|---|---|---|\n")
 		for _, q := range open {
 			b.WriteString(ufmt.Sprintf("| [%s](:q/%d) | %s | %d blocks | %d |\n",
-				sanitize.TableCell(q.Title), formatGNOT(q.Reward), q.LeaseBlocks, q.Deadline))
+				sanitize.TableCell(q.Title), q.ID, formatGNOT(q.Reward), q.LeaseBlocks, q.Deadline))
 		}
 		b.WriteString("\n")
 	}
@@ -147,7 +147,9 @@ func questHandler(res *mux.ResponseWriter, req *mux.Request) {
 
 	if q.Spec != "" {
 		b.WriteString("\n## Spec\n")
-		b.WriteString(sanitize.Block(q.Spec))
+		// HTMLEscape neutralizes inline raw HTML (Block only guards
+		// line-leading hazards); Block then strips block-level injection.
+		b.WriteString(sanitize.Block(sanitize.HTMLEscape(q.Spec)))
 		b.WriteString("\n")
 	}
 

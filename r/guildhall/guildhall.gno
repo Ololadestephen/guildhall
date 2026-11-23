@@ -182,11 +182,11 @@ func payQuest(cur realm, q *guild.Quest) {
 }
 
 // pay sends ugnot out of the realm. The banker is made inside the call and
-// never stored: a stored banker would be a permanent spending grant. rlm is
-// always the caller's live cur, which is what authorizes the send.
-func pay(rlm realm, to address, amount int64) {
-	b := banker.NewBanker(banker.BankerTypeRealmSend, rlm)
-	b.SendCoins(rlm.Address(), to, chain.NewCoins(chain.NewCoin("ugnot", amount)))
+// never stored: a stored banker would be a permanent spending grant. cur is
+// always the caller's live realm value, which is what authorizes the send.
+func pay(cur realm, to address, amount int64) {
+	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	b.SendCoins(cur.Address(), to, chain.NewCoins(chain.NewCoin("ugnot", amount)))
 }
 
 func recordPayout(q *guild.Quest) {
