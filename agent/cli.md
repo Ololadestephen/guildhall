@@ -2,7 +2,7 @@
 
 Realm: `gno.land/r/nym-ololade001/guildhall/v1`
 Chain: `-chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`
-Gas on every call: `-gas-fee 1000000ugnot -gas-wanted 20000000`
+Gas on every call: `-gas-fee 1000000ugnot -gas-wanted 50000000`
 
 Set these once:
 
@@ -10,7 +10,7 @@ Set these once:
 REMOTE=https://rpc.onyx.testnets.gno.land:443
 CHAINID=onyx-1
 PKG=gno.land/r/nym-ololade001/guildhall/v1
-GAS="-gas-fee 1000000ugnot -gas-wanted 20000000"
+GAS="-gas-fee 1000000ugnot -gas-wanted 50000000"
 ```
 
 ## Reading the chain

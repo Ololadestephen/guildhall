@@ -57,7 +57,7 @@ With Adena or `gnokey` (full command list in [agent/cli.md](agent/cli.md)):
 gnokey maketx call -pkgpath gno.land/r/nym-ololade001/guildhall/v1 -func Post \
   -args "Slugify package" -args "Write p/<ns>/slug with tests and deploy it" \
   -args 600 -args 1200 -args 150000 \
-  -send 5000000ugnot -gas-fee 1000000ugnot -gas-wanted 20000000 \
+  -send 5000000ugnot -gas-fee 1000000ugnot -gas-wanted 50000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 me
 ```
 

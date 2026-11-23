@@ -271,7 +271,7 @@ func questCommands(q *guild.Quest, st guild.Status, h int64) []string {
 		for _, a := range extra {
 			s += " -args " + a
 		}
-		return s + " -gas-fee 1000000ugnot -gas-wanted 20000000" +
+		return s + " -gas-fee 1000000ugnot -gas-wanted 50000000" +
 			" -chainid " + chainID + " -remote " + rpcURL + " <key>"
 	}
 	var cmds []string
