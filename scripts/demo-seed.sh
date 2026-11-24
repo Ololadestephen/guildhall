@@ -9,7 +9,10 @@ KEY="${KEY:-localposter}"
 REMOTE="${REMOTE:-http://127.0.0.1:26657}"
 CHAINID="${CHAINID:-dev}"
 PKGPATH="${PKGPATH:-gno.land/r/nym-ololade001/guildhall/v1}"
-GNOHOME="${GNOHOME:-/tmp/guildhall-gnohome}"
+# Only the throwaway local key lives in a separate gnokey home.
+if [ "$KEY" = "localposter" ]; then GNOHOME="${GNOHOME:-/tmp/guildhall-gnohome}"; fi
+HOMEFLAG=""
+if [ -n "${GNOHOME:-}" ]; then HOMEFLAG="-home $GNOHOME"; fi
 GAS_WANTED="${GAS_WANTED:-50000000}"
 GAS_FEE="${GAS_FEE:-1000000ugnot}"
 DEADLINE_BLOCKS="${DEADLINE_BLOCKS:-20000}"
@@ -27,14 +30,14 @@ post() { # title spec lease review reward
 			-pkgpath "$PKGPATH" -func Post \
 			-args "$1" -args "$2" -args "$3" -args "$4" -args "$deadline" \
 			-send "$5" $GAS \
-			-chainid "$CHAINID" -remote "$REMOTE" -home "$GNOHOME" \
+			-chainid "$CHAINID" -remote "$REMOTE" $HOMEFLAG \
 			-insecure-password-stdin -broadcast "$KEY"
 	else
 		gnokey maketx call \
 			-pkgpath "$PKGPATH" -func Post \
 			-args "$1" -args "$2" -args "$3" -args "$4" -args "$deadline" \
 			-send "$5" $GAS \
-			-chainid "$CHAINID" -remote "$REMOTE" -home "$GNOHOME" \
+			-chainid "$CHAINID" -remote "$REMOTE" $HOMEFLAG \
 			-broadcast "$KEY"
 	fi
 }
