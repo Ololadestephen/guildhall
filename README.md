@@ -88,9 +88,16 @@ err = q.Cancel(poster, h)      // while open
 ## The agent
 
 Guildhall is built to be worked by machines as easily as people. The
-demo worker is Claude Code + gnomcp (testnet profile) with its own
-funded key — see [agent/worker-prompt.md](agent/worker-prompt.md). The
-`gnokey` fallback is [agent/cli.md](agent/cli.md).
+demo worker is an MCP client driving [gnomcp](https://github.com/gnoverse/gno-mcp)
+(verified v0.13.1): `gno_render` reads the board and quest pages,
+`gno_call` signs `Claim`/`Submit`, `gno_account` reports the balance.
+On the built-in `local` profile gnomcp signs with the dev `test1` key;
+on `testnet` (onyx-1) it uses an agent key from `gno_key_generate`,
+funded via `gno_faucet_fund` — it never touches a gnokey keybase.
+Install: `install.sh --harness claude` (binary at `~/.local/bin/gnomcp`,
+wires the MCP server + plugin). The prompt lives at
+[agent/worker-prompt.md](agent/worker-prompt.md); the `gnokey` fallback
+is [agent/cli.md](agent/cli.md).
 
 ## Security notes
 
