@@ -19,7 +19,7 @@ DEADLINE_BLOCKS="${DEADLINE_BLOCKS:-20000}"
 
 GAS="-gas-fee $GAS_FEE -gas-wanted $GAS_WANTED"
 
-height="$(curl -sf "$REMOTE/status" | grep -o '"latest_block_height": *"[0-9]*"' | grep -o '[0-9]*')"
+height="$(curl -sf "$REMOTE/status" | grep -o '"latest_block_height": *"[0-9]*"' | grep -o '[0-9]*' || true)"
 [ -n "$height" ] || { echo "demo-seed: cannot read height from $REMOTE/status" >&2; exit 1; }
 deadline=$((height + DEADLINE_BLOCKS))
 echo "demo-seed: height=$height deadline=$deadline key=$KEY remote=$REMOTE chainid=$CHAINID"
