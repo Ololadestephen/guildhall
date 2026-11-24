@@ -65,8 +65,8 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 		b.WriteString("| Quest | Reward | Lease | Deadline |\n")
 		b.WriteString("|---|---|---|---|\n")
 		for _, q := range open {
-			b.WriteString(ufmt.Sprintf("| [%s](%s:q/%d) | %s | %d blocks | %d |\n",
-				sanitize.TableCell(q.Title), realmURL, q.ID, formatGNOT(q.Reward), q.LeaseBlocks, q.Deadline))
+			b.WriteString(ufmt.Sprintf("| %s | %s | %d blocks | %d |\n",
+				questLink(q.ID, sanitize.TableCell(q.Title)), formatGNOT(q.Reward), q.LeaseBlocks, q.Deadline))
 		}
 		b.WriteString("\n")
 	}
@@ -74,13 +74,13 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 	if len(live) > 0 {
 		b.WriteString("## In progress\n\n")
 		for _, q := range live {
-			who := ufmt.Sprintf("[%s](%s:u/%s)", q.Worker.String(), realmURL, q.Worker.String())
+			who := userLink(q.Worker)
 			if q.Status == guild.Claimed {
-				b.WriteString(ufmt.Sprintf("- [%s](%s:q/%d) — claimed by %s, lease ends at block %d\n",
-					sanitize.InlineText(q.Title), realmURL, q.ID, who, q.LeaseEnd))
+				b.WriteString(ufmt.Sprintf("- %s — claimed by %s, lease ends at block %d\n",
+					questLink(q.ID, sanitize.InlineText(q.Title)), who, q.LeaseEnd))
 			} else {
-				b.WriteString(ufmt.Sprintf("- [%s](%s:q/%d) — submitted by %s, review ends at block %d\n",
-					sanitize.InlineText(q.Title), realmURL, q.ID, who, q.ReviewEnd()))
+				b.WriteString(ufmt.Sprintf("- %s — submitted by %s, review ends at block %d\n",
+					questLink(q.ID, sanitize.InlineText(q.Title)), who, q.ReviewEnd()))
 			}
 		}
 		b.WriteString("\n")
@@ -108,9 +108,9 @@ func questHandler(res *mux.ResponseWriter, req *mux.Request) {
 	b.WriteString(ufmt.Sprintf("# %s\n\n", sanitize.InlineText(q.Title)))
 	b.WriteString(ufmt.Sprintf("- **Status:** %s\n", st.String()))
 	b.WriteString(ufmt.Sprintf("- **Reward:** %s\n", formatGNOT(q.Reward)))
-	b.WriteString(ufmt.Sprintf("- **Poster:** [%s](%s:u/%s)\n", q.Poster.String(), realmURL, q.Poster.String()))
+	b.WriteString(ufmt.Sprintf("- **Poster:** %s\n", userLink(q.Poster)))
 	if q.Worker.IsValid() {
-		b.WriteString(ufmt.Sprintf("- **Worker:** [%s](%s:u/%s)\n", q.Worker.String(), realmURL, q.Worker.String()))
+		b.WriteString(ufmt.Sprintf("- **Worker:** %s\n", userLink(q.Worker)))
 	}
 	b.WriteString(ufmt.Sprintf("- **Lease:** %d blocks", q.LeaseBlocks))
 	if q.Status == guild.Claimed {
@@ -212,7 +212,7 @@ func writeIDList(b *strings.Builder, label string, ids []uint64) {
 		start = 0
 	}
 	for i := len(ids) - 1; i >= start; i-- {
-		b.WriteString(ufmt.Sprintf("- [quest %d](%s:q/%d)\n", ids[i], realmURL, ids[i]))
+		b.WriteString("- " + questLink(ids[i], ufmt.Sprintf("quest %d", ids[i])) + "\n")
 	}
 }
 
@@ -294,6 +294,16 @@ func questCommands(q *guild.Quest, st guild.Status, h int64) []string {
 		}
 	}
 	return cmds
+}
+
+// questLink renders an absolute link to a quest page.
+func questLink(id uint64, text string) string {
+	return ufmt.Sprintf("[%s](%s:q/%d)", text, realmURL, id)
+}
+
+// userLink renders an absolute link to a profile page.
+func userLink(a address) string {
+	return ufmt.Sprintf("[%s](%s:u/%s)", a.String(), realmURL, a.String())
 }
 
 // sortByRewardDesc orders quests by reward, highest first, then by id.

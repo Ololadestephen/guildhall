@@ -650,3 +650,31 @@ func TestBoard_DropsTerminalQuests(cur realm, t *testing.T) {
 	page := Render("q/2")
 	uassert.True(t, strings.Contains(page, "cancelled"), "terminal quest page renders")
 }
+
+func TestRender_QuestCommands(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+
+	// Submitted quest past its review window offers ClaimPayout.
+	testing.IssueCoins(realmAddr(), ugnot(questReward*2))
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(ugnot(questReward))
+	id := Post(cross(cur), "Cmd quest", "", lease, review, deadline)
+	testing.SetRealm(testing.NewUserRealm(worker))
+	testing.SetOriginSend(nil)
+	Claim(cross(cur), id)
+	Submit(cross(cur), id, "https://example.com/p", "done")
+	testing.SkipHeights(review + 1)
+	page := Render("q/1")
+	uassert.True(t, strings.Contains(page, "-func ClaimPayout"), "auto-accept command shown after review window")
+
+	// Open quest past its deadline offers Refund instead of Claim.
+	testing.SetHeight(baseH)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(ugnot(questReward))
+	id2 := Post(cross(cur), "Late quest", "", lease, review, deadline)
+	testing.SkipHeights(deadline - baseH + 1)
+	page2 := Render(ufmt.Sprintf("q/%d", id2))
+	uassert.True(t, strings.Contains(page2, "-func Refund"), "refund command shown after deadline")
+	uassert.False(t, strings.Contains(page2, "-func Claim"), "claim command gone after deadline")
+}

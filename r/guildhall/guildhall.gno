@@ -147,8 +147,7 @@ func Refund(cur realm, id uint64) {
 	if err := q.Refund(caller, runtime.ChainHeight()); err != nil {
 		panic(err)
 	}
-	active.Remove(questKey(id))
-	escrowTotal -= q.Reward
+	settleQuest(q)
 	pay(cur, q.Poster, q.Reward)
 	chain.Emit("QuestRefunded",
 		"id", ufmt.Sprintf("%d", id),
@@ -163,8 +162,7 @@ func Cancel(cur realm, id uint64) {
 	if err := q.Cancel(caller, runtime.ChainHeight()); err != nil {
 		panic(err)
 	}
-	active.Remove(questKey(id))
-	escrowTotal -= q.Reward
+	settleQuest(q)
 	pay(cur, q.Poster, q.Reward)
 	chain.Emit("QuestCancelled",
 		"id", ufmt.Sprintf("%d", id),
@@ -172,9 +170,17 @@ func Cancel(cur realm, id uint64) {
 		"amount", ufmt.Sprintf("%d", q.Reward))
 }
 
+// settleQuest moves a quest out of the active index and releases its
+// escrowed amount. Every terminal transition goes through here so the
+// index and the totals cannot drift apart.
+func settleQuest(q *guild.Quest) {
+	active.Remove(questKey(q.ID))
+	escrowTotal -= q.Reward
+}
+
 // payQuest settles a Paid quest: state and totals move before coins do.
 func payQuest(cur realm, q *guild.Quest) {
-	active.Remove(questKey(q.ID))
+	settleQuest(q)
 	recordPayout(q)
 	pay(cur, q.Worker, q.Reward)
 	auto := "false"
@@ -197,7 +203,6 @@ func pay(cur realm, to address, amount int64) {
 }
 
 func recordPayout(q *guild.Quest) {
-	escrowTotal -= q.Reward
 	paidTotal += q.Reward
 	wp := getProfile(q.Worker)
 	wp.Paid++
