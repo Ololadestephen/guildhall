@@ -42,9 +42,9 @@ post() { # title spec lease review reward
 	fi
 }
 
-# Q1 — the agent demo quest. Proof is a public URL (a gist needs no package approval).
+# Q1 — the agent demo quest. Proof is a public gist URL (needs no package approval).
 post "Slugify package in Gno" \
-	"Write a Gno function \`Slugify(title string) string\`: lowercase output, ASCII letters and digits only, single hyphens between words, no leading or trailing hyphens. Include a slugify_test.gno covering at least 5 cases and \`gno test\` must pass. Publish both files as a GitHub gist and submit the gist URL as proof." \
+	"Write a Gno function \`Slugify(title string) string\`: lowercase output, ASCII letters and digits only, single hyphens between words, no leading or trailing hyphens. Include a slugify_test.gno covering at least 5 cases and \`gno test\` must pass. Publish both files as a public GitHub gist (not secret) and submit the gist URL as proof." \
 	600 1200 5000000ugnot
 
 # Q2 — writing task.
