@@ -114,6 +114,17 @@ is [agent/cli.md](agent/cli.md).
   segments are validated, never echoed.
 - No pointers to stored realm state ever leave the package.
 
+### Known limitation: `p/guild` quest fields are public
+
+Every field of `guild.Quest` (`Status`, `Reward`, `Worker`, ...) is
+exported. Guildhall itself only changes quests through the transition
+methods (`Claim`, `Submit`, `Accept`, ...), so its escrow rules hold. A
+realm that imports `p/guild/v0` could still write `q.Status` or
+`q.Worker` directly and skip those rules, so importers must treat the
+methods as the only way to change a quest. `v0` is deployed and
+immutable; the fix (unexported fields behind read-only getters) is
+planned for `p/guild/v1`.
+
 ## Tests
 
 ```sh
