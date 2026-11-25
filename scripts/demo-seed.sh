@@ -57,4 +57,4 @@ post "Review-window demo" \
 	"Submit any public URL. This quest exists to demonstrate the auto-payout after the review window closes." \
 	600 100 1000000ugnot
 
-echo "demo-seed: posted 3 quests (ids 1-3)"
+echo "demo-seed: posted 3 quests"
