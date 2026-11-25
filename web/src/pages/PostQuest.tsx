@@ -1,0 +1,391 @@
+// Post quest: full form per design (title/brief/reward + Advanced timing),
+// byte-length contract validation, live notice preview, cost summary.
+// Submit stays disabled until the wallet milestone — it always says
+// "Connect wallet" and preserves the draft.
+
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useChainClock } from "../app/chainTime";
+import { useWallet } from "../app/wallet";
+import { formatGNOT, parseGNOT } from "../chain/amount";
+import {
+  MaxBlocks,
+  MaxSpec,
+  MaxTitle,
+  MinBlocks,
+  byteLen,
+} from "../chain/rules";
+import { CHAIN_NAME } from "../chain/config";
+import { Icon } from "../components/icons";
+import { NotConnectedBanner } from "../components/common";
+import { StatusPill } from "../components/common";
+import { ContractStatus } from "../chain/rules";
+
+interface Draft {
+  title: string;
+  spec: string;
+  reward: string;
+  lease: string;
+  review: string;
+  deadline: string;
+  ack: boolean;
+}
+
+const DEFAULTS: Draft = {
+  title: "",
+  spec: "",
+  reward: "",
+  lease: "600",
+  review: "1200",
+  deadline: "",
+  ack: false,
+};
+
+export function PostQuest() {
+  const wallet = useWallet();
+  const clock = useChainClock();
+  const [d, setD] = useState<Draft>(DEFAULTS);
+  const [touched, setTouched] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const h = clock.sample?.height ?? 0n;
+
+  // Default deadline: now + 7 days of blocks at the observed block time.
+  const defaultDeadline = h > 0n ? h + BigInt(Math.round((7 * 86400) / clock.blockSeconds)) : 0n;
+
+  const parsed = useMemo(() => {
+    const rewardUgnot = parseGNOT(d.reward);
+    const lease = /^\d+$/.test(d.lease) ? BigInt(d.lease) : null;
+    const review = /^\d+$/.test(d.review) ? BigInt(d.review) : null;
+    const deadline = /^\d+$/.test(d.deadline)
+      ? BigInt(d.deadline)
+      : d.deadline.trim() === ""
+        ? defaultDeadline
+        : null;
+    return { rewardUgnot, lease, review, deadline };
+  }, [d.reward, d.lease, d.review, d.deadline, defaultDeadline]);
+
+  const errors = useMemo(() => {
+    const e: Record<string, string> = {};
+    const title = d.title.trim();
+    if (title === "") e.title = "A title is required.";
+    else if (byteLen(title) > MaxTitle) e.title = `Over the ${MaxTitle}-byte limit (${byteLen(title)} bytes).`;
+    if (byteLen(d.spec) > MaxSpec) e.spec = `Over the ${MaxSpec}-byte limit (${byteLen(d.spec)} bytes).`;
+    else if (d.spec.trim() !== "" && d.spec.trim().length < 40)
+      e.spec = "Give the brief a little more — at least 40 characters, with acceptance criteria.";
+    if (d.reward.trim() === "") e.reward = "Set a reward.";
+    else if (parsed.rewardUgnot == null) e.reward = "Use a positive GNOT amount, up to 6 decimals.";
+    else if (parsed.rewardUgnot <= 0n) e.reward = "The reward must be positive.";
+    if (parsed.lease == null) e.lease = "A whole number of blocks.";
+    else if (parsed.lease < BigInt(MinBlocks) || parsed.lease > BigInt(MaxBlocks))
+      e.lease = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
+    if (parsed.review == null) e.review = "A whole number of blocks.";
+    else if (parsed.review < BigInt(MinBlocks) || parsed.review > BigInt(MaxBlocks))
+      e.review = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
+    if (parsed.deadline == null) e.deadline = "A whole block height.";
+    else if (parsed.lease != null && parsed.deadline <= h + parsed.lease)
+      e.deadline = "Must be beyond the current height plus the lease.";
+    if (!d.ack) e.ack = "Required — the reward is locked once posted.";
+    return e;
+  }, [d, parsed, h]);
+
+  const valid = Object.keys(errors).length === 0;
+  const show = (k: string) => touched && errors[k];
+
+  const set = (k: keyof Draft, v: string | boolean) => setD((p) => ({ ...p, [k]: v }));
+
+  return (
+    <main id="main" className="wrap narrow">
+      <div className="page-title">
+        <div>
+          <div className="eyebrow brass">PIN A NEW NOTICE</div>
+          <h1>
+            Make good work <em>happen.</em>
+          </h1>
+          <p>A clear brief. A fair reward. The realm takes care of the handshake.</p>
+        </div>
+      </div>
+      {wallet.status === "disconnected" ? <NotConnectedBanner /> : null}
+      <div className="post-layout">
+        <form
+          id="post-form"
+          className="post-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTouched(true);
+            if (valid) wallet.connect();
+          }}
+        >
+          <section className="form-section">
+            <h3>
+              <span>01</span>Describe the work
+            </h3>
+            <div className="form-group">
+              <label htmlFor="post-title">Quest title</label>
+              <input
+                id="post-title"
+                name="title"
+                className="input"
+                required
+                placeholder="e.g. Write a getting-started guide"
+                value={d.title}
+                onChange={(e) => set("title", e.target.value)}
+                aria-describedby="post-title-help post-title-err"
+                aria-invalid={!!show("title")}
+              />
+              <p className="help" id="post-title-help">
+                A specific outcome, not a mystery. Up to {MaxTitle} bytes ({byteLen(d.title)} used).
+              </p>
+              {show("title") ? (
+                <p className="help" id="post-title-err" role="alert" style={{ color: "var(--red)" }}>
+                  {errors.title}
+                </p>
+              ) : null}
+            </div>
+            <div className="form-group">
+              <label htmlFor="post-desc">The brief &amp; acceptance criteria</label>
+              <textarea
+                id="post-desc"
+                name="desc"
+                required
+                placeholder="What needs doing? What does finished look like? Include the proof you want to see."
+                style={{ minHeight: 170 }}
+                value={d.spec}
+                onChange={(e) => set("spec", e.target.value)}
+                aria-describedby="post-desc-help post-desc-err"
+                aria-invalid={!!show("spec")}
+              />
+              <p className="help" id="post-desc-help">
+                At least 40 characters. Clear criteria make for a fair review. ({byteLen(d.spec)}/
+                {MaxSpec} bytes)
+              </p>
+              {show("spec") ? (
+                <p className="help" id="post-desc-err" role="alert" style={{ color: "var(--red)" }}>
+                  {errors.spec}
+                </p>
+              ) : null}
+            </div>
+          </section>
+          <section className="form-section">
+            <h3>
+              <span>02</span>Put a reward behind it
+            </h3>
+            <div className="two-cols">
+              <div className="form-group">
+                <label htmlFor="post-reward">Reward</label>
+                <div className="amount-field">
+                  <input
+                    id="post-reward"
+                    name="reward"
+                    className="input"
+                    inputMode="decimal"
+                    required
+                    placeholder="5"
+                    value={d.reward}
+                    onChange={(e) => set("reward", e.target.value)}
+                    aria-describedby="post-reward-help post-reward-err"
+                    aria-invalid={!!show("reward")}
+                  />
+                  <span className="mono">GNOT</span>
+                </div>
+                <p className="help" id="post-reward-help">
+                  Sent with the post call. Locked immediately. Up to 6 decimals.
+                </p>
+                {show("reward") ? (
+                  <p className="help" id="post-reward-err" role="alert" style={{ color: "var(--red)" }}>
+                    {errors.reward}
+                  </p>
+                ) : null}
+              </div>
+              <div className="form-group">
+                <label htmlFor="post-network">Network</label>
+                <input id="post-network" className="input" value={CHAIN_NAME} readOnly />
+              </div>
+            </div>
+            <div className="form-group">
+              <label htmlFor="post-review">Review window</label>
+              <div className="amount-field">
+                <input
+                  id="post-review"
+                  name="review"
+                  className="input"
+                  inputMode="numeric"
+                  value={d.review}
+                  onChange={(e) => set("review", e.target.value)}
+                  aria-describedby="post-review-help post-review-err"
+                  aria-invalid={!!show("review")}
+                />
+                <span className="mono">blocks</span>
+              </div>
+              <p className="help" id="post-review-help">
+                How long the poster gets to review a submission (
+                {parsed.review != null
+                  ? `~${Math.max(1, Math.round((Number(parsed.review) * clock.blockSeconds) / 60))} min`
+                  : "—"}
+                ). {MinBlocks}–{MaxBlocks} blocks.
+              </p>
+              {show("review") ? (
+                <p className="help" id="post-review-err" role="alert" style={{ color: "var(--red)" }}>
+                  {errors.review}
+                </p>
+              ) : null}
+            </div>
+            <details
+              className="advanced-timing"
+              open={advanced}
+              onToggle={(e) => setAdvanced((e.target as HTMLDetailsElement).open)}
+            >
+              <summary className="text-link" style={{ cursor: "pointer" }}>
+                Advanced timing <Icon name="chevron" />
+              </summary>
+              <div className="two-cols" style={{ marginTop: 14 }}>
+                <div className="form-group">
+                  <label htmlFor="post-lease">Claim lease</label>
+                  <div className="amount-field">
+                    <input
+                      id="post-lease"
+                      name="lease"
+                      className="input"
+                      inputMode="numeric"
+                      value={d.lease}
+                      onChange={(e) => set("lease", e.target.value)}
+                      aria-describedby="post-lease-help post-lease-err"
+                      aria-invalid={!!show("lease")}
+                    />
+                    <span className="mono">blocks</span>
+                  </div>
+                  <p className="help" id="post-lease-help">
+                    How long a worker’s claim lasts (
+                    {parsed.lease != null
+                      ? `~${Math.max(1, Math.round((Number(parsed.lease) * clock.blockSeconds) / 60))} min`
+                      : "—"}
+                    ). {MinBlocks}–{MaxBlocks}.
+                  </p>
+                  {show("lease") ? (
+                    <p className="help" id="post-lease-err" role="alert" style={{ color: "var(--red)" }}>
+                      {errors.lease}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="form-group">
+                  <label htmlFor="post-deadline">Quest deadline</label>
+                  <div className="amount-field">
+                    <input
+                      id="post-deadline"
+                      name="deadline"
+                      className="input"
+                      inputMode="numeric"
+                      placeholder={defaultDeadline ? String(defaultDeadline) : "block height"}
+                      value={d.deadline}
+                      onChange={(e) => set("deadline", e.target.value)}
+                      aria-describedby="post-deadline-help post-deadline-err"
+                      aria-invalid={!!show("deadline")}
+                    />
+                    <span className="mono">block</span>
+                  </div>
+                  <p className="help" id="post-deadline-help">
+                    Last height a claim is allowed. Defaults to current height + ~7 days
+                    {defaultDeadline ? ` (block ${defaultDeadline})` : ""}.
+                  </p>
+                  {show("deadline") ? (
+                    <p className="help" id="post-deadline-err" role="alert" style={{ color: "var(--red)" }}>
+                      {errors.deadline}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </details>
+            <div className="callout" style={{ marginTop: 10 }}>
+              <Icon name="hourglass" />
+              <p>
+                <strong>Review on time. Or the worker can claim.</strong>
+                <br />A submission starts the realm’s review window. Check the proof before that
+                deadline. No refunds after submission.
+              </p>
+            </div>
+          </section>
+          <section className="form-section">
+            <label className="check-label">
+              <input
+                type="checkbox"
+                id="post-ack"
+                name="ack"
+                required
+                checked={d.ack}
+                onChange={(e) => set("ack", e.target.checked)}
+                aria-describedby="post-ack-err"
+              />
+              <span>
+                I understand that the GNOT is locked in the realm, and I cannot refund the reward
+                after a worker submits proof.
+              </span>
+            </label>
+            {show("ack") ? (
+              <p className="help" id="post-ack-err" role="alert" style={{ color: "var(--red)" }}>
+                {errors.ack}
+              </p>
+            ) : null}
+            <div className="actions">
+              <button type="submit" className="btn">
+                Connect wallet to post <Icon name="arrow" />
+              </button>
+              <Link className="btn secondary" to="/quests">
+                Back to board
+              </Link>
+            </div>
+            <p className="help terms-note" style={{ marginTop: 13 }}>
+              Nothing is sent until you approve the transaction in Adena. Wallet support arrives
+              with the write milestone — your draft stays on this page.
+            </p>
+          </section>
+        </form>
+        <aside className="post-preview">
+          <div className="preview-label">
+            <Icon name="file" />
+            YOUR NOTICE, AT A GLANCE
+          </div>
+          <div className="notice">
+            <div className="notice-top">
+              <span className="eyebrow">NEW QUEST</span>
+              <div className="reward">
+                <span>{d.reward || "—"}</span>
+                <small>GNOT</small>
+              </div>
+            </div>
+            <h3>{d.title || "Your next great quest"}</h3>
+            <p>{d.spec || "A clear brief brings the right people to your notice."}</p>
+            <div className="notice-footer">
+              <StatusPill status={ContractStatus.Open} />
+              <span>Reward locked</span>
+            </div>
+          </div>
+          <div className="cost-summary">
+            <div className="detail-row">
+              <span>Reward to lock</span>
+              <b className="mono">{d.reward ? `${formatGNOT(parseGNOT(d.reward) ?? 0n)} GNOT` : "0 GNOT"}</b>
+            </div>
+            <div className="detail-row">
+              <span>Network fee</span>
+              <b>Shown in Adena</b>
+            </div>
+            <div className="detail-row">
+              <span>Your balance</span>
+              <b className="mono">— connect wallet</b>
+            </div>
+            <div className="detail-row total">
+              <span>Due when posting</span>
+              <b className="mono">
+                {d.reward ? `${formatGNOT(parseGNOT(d.reward) ?? 0n)} GNOT + fee` : "0 GNOT + fee"}
+              </b>
+            </div>
+          </div>
+          <p className="terms-note" style={{ marginTop: 17 }}>
+            Writing and reading are open to everyone. Posting is a signed, on-chain transaction.
+          </p>
+          <Link to="/about" className="text-link" style={{ fontSize: 11, marginTop: 18 }}>
+            Understand the rules <Icon name="arrow" />
+          </Link>
+        </aside>
+      </div>
+    </main>
+  );
+}
