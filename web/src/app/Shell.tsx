@@ -2,6 +2,7 @@
 // standard footer + cloud footer on the landing page.
 
 import { useEffect, useState } from "react";
+import Magnet from "../components/reactbits/Magnet";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { AGENT_ADDRESS, CHAIN_NAME, GITHUB_URL, GNOWEB_URL, REALM_PATH } from "../chain/config";
 import { gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
@@ -46,6 +47,7 @@ function TxBar() {
 
 function Header() {
   const [menu, setMenu] = useState(false);
+  const finePointer = window.matchMedia?.("(pointer: fine)").matches ?? false;
   const wallet = useWallet();
   const loc = useLocation();
   useEffect(() => setMenu(false), [loc.pathname]);
@@ -67,9 +69,11 @@ function Header() {
             <i className="dot" />
             {CHAIN_NAME.toUpperCase()}
           </span>
-          <Link className="btn small secondary desktop-post" to="/post">
-            Post a quest <Icon name="plus" />
-          </Link>
+          <Magnet padding={24} magnetStrength={4} disabled={!finePointer} wrapperClassName="magnet-inline">
+            <Link className="btn small secondary desktop-post" to="/post">
+              Post a quest <Icon name="plus" />
+            </Link>
+          </Magnet>
           {wallet.status === "connected" && wallet.address ? (
             <Link className="btn small secondary wallet-btn" to="/me">
               {addrLabel(wallet.address)}
@@ -83,18 +87,20 @@ function Header() {
               Wrong network
             </button>
           ) : (
-            <button
-              type="button"
-              className="btn small wallet-btn"
-              onClick={wallet.connect}
-              disabled={wallet.status === "connecting"}
-            >
-              {wallet.status === "connecting"
-                ? "Connecting…"
-                : wallet.status === "denied"
-                  ? "Retry connect"
-                  : "Connect wallet"}
-            </button>
+            <Magnet padding={24} magnetStrength={4} disabled={!finePointer} wrapperClassName="magnet-inline">
+              <button
+                type="button"
+                className="btn small wallet-btn"
+                onClick={wallet.connect}
+                disabled={wallet.status === "connecting"}
+              >
+                {wallet.status === "connecting"
+                  ? "Connecting…"
+                  : wallet.status === "denied"
+                    ? "Retry connect"
+                    : "Connect wallet"}
+              </button>
+            </Magnet>
           )}
           <button
             className="menu-btn"

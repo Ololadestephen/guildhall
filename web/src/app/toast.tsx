@@ -5,6 +5,7 @@
 // banner, field errors, the tx dialog's step state, page error cards) stay
 // where they are — this is only for transient notices.
 
+import AnimatedList from "../components/reactbits/AnimatedList";
 import {
   createContext,
   useCallback,
@@ -128,9 +129,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={{ toast }}>
       {children}
       <div className="toast-stack">
-        {items.map((t) => (
-          <ToastCard key={t.id} item={t} onDone={() => dismiss(t.id)} />
-        ))}
+        <AnimatedList
+          items={items}
+          renderItem={(item) => {
+            const t = item as ToastItem;
+            return <ToastCard item={t} onDone={() => dismiss(t.id)} />;
+          }}
+          animation="slide"
+          stagger={0.08}
+          frame={false}
+          showGradients={false}
+          displayScrollbar={false}
+          selectOnHover={false}
+          enableArrowNavigation={false}
+          theme="light"
+          itemClassName="toast-al-item"
+          className="toast-al"
+          width="100%"
+        />
       </div>
     </ToastCtx.Provider>
   );

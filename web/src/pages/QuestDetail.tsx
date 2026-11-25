@@ -2,7 +2,7 @@
 // verified tx links, reward panel with eligibility-derived action (disabled —
 // wallet lands in the write milestone).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
 import { useChainClock } from "../app/chainTime";
@@ -38,6 +38,9 @@ import { CHAIN_NAME } from "../chain/config";
 import { formatGNOT } from "../chain/amount";
 import type { QuestView, RealmTx } from "../chain/types";
 import { Icon } from "../components/icons";
+import AnimatedList, { type AnimatedListItem } from "../components/reactbits/AnimatedList";
+import SpotlightCard from "../components/reactbits/SpotlightCard";
+import { GnotCountUp } from "../components/GnotCountUp";
 import {
   NotConnectedBanner,
   QuestSkeleton,
@@ -83,33 +86,21 @@ function estMinutes(blocks: bigint, blockSeconds: number): string {
   return `~${Math.max(1, Math.round(mins))} minutes`;
 }
 
-// The paid moment: a 650 ms count-up of the released reward. Honours
-// prefers-reduced-motion by jumping straight to the final value.
+// The paid moment: React Bits CountUp drives the display while the reward
+// counts up; the settled text is the bigint-exact formatGNOT. Reduced motion
+// jumps straight to the final value inside CountUp.
 function PaidAmount({ value, play }: { value: bigint; play: boolean }) {
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    if (!play) {
-      setShown(value);
-      return;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value);
-      return;
-    }
-    const start = performance.now();
-    const dur = 650;
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / dur);
-      setShown((value * BigInt(Math.round(p * 1000))) / 1000n);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [play, value]);
+  if (!play) {
+    return (
+      <>
+        {formatGNOT(value)}
+        <small> GNOT</small>
+      </>
+    );
+  }
   return (
     <>
-      {formatGNOT(shown)}
+      <GnotCountUp ugnot={value} duration={0.65} />
       <small> GNOT</small>
     </>
   );
@@ -642,35 +633,60 @@ export function QuestDetail() {
               </div>
               <section className="activity">
                 <div className="eyebrow">QUEST ACTIVITY</div>
-                {[...quest.history].reverse().map((e, i) => {
-                  const tx = txAtHeight(questTxs, e.height);
-                  return (
-                    <div className="activity-row" key={i}>
-                      <span className="activity-dot" />
-                      <div>
-                        {e.action}
-                        {e.detail ? ` — ${e.detail}` : ""}
-                        <small>
-                          block {String(e.height)}
-                          {tx ? (
-                            <>
-                              {" · "}
-                              <a href={gnoscanTxUrl(tx.hash)} target="_blank" rel="noopener noreferrer">
-                                view tx <Icon name="external" />
-                              </a>
-                            </>
-                          ) : null}
-                        </small>
+                <AnimatedList
+                  items={[...quest.history].reverse().map((e, i): AnimatedListItem => ({ id: i, title: e.action }))}
+                  renderItem={(_item, index) => {
+                    const e = [...quest.history].reverse()[index];
+                    const tx = txAtHeight(questTxs, e.height);
+                    return (
+                      <div className="activity-row">
+                        <span className="activity-dot" />
+                        <div>
+                          {e.action}
+                          {e.detail ? ` — ${e.detail}` : ""}
+                          <small>
+                            block {String(e.height)}
+                            {tx ? (
+                              <>
+                                {" · "}
+                                <a href={gnoscanTxUrl(tx.hash)} target="_blank" rel="noopener noreferrer">
+                                  view tx <Icon name="external" />
+                                </a>
+                              </>
+                            ) : null}
+                          </small>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  }}
+                  animation="fade"
+                  gap={0}
+                  stagger={0.06}
+                  animateOnce
+                  frame={false}
+                  showGradients={false}
+                  displayScrollbar={false}
+                  selectOnHover={false}
+                  enableArrowNavigation={false}
+                  theme="light"
+                  itemClassName="al-plain"
+                  className="activity-al"
+                  width="100%"
+                />
                 {questTxs.length > 0 ? null : quest.history.length === 0 ? (
                   <p className="access-note">No recorded activity yet.</p>
                 ) : null}
               </section>
             </article>
             <aside className="reward-panel">
+              <SpotlightCard
+                className="spotlight-overlay"
+                spotlightColor="rgba(148, 186, 156, 0.45)"
+                intensity={0.5}
+                borderGlow={0}
+                grain={0}
+                theme="light"
+              >
               <div className="eyebrow brass">{st === ContractStatus.Paid ? "REWARD RELEASED" : "THE REWARD"}</div>
               <div className="amount">
                 <PaidAmount value={quest.reward} play={justPaid} />
@@ -731,6 +747,7 @@ export function QuestDetail() {
                   )}
                 </div>
               ) : null}
+              </SpotlightCard>
             </aside>
           </div>
         </>

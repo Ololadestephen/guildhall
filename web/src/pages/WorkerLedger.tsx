@@ -9,6 +9,8 @@ import { fetchAllQuests, fetchProfile } from "../chain/store";
 import { gnoscanAccountUrl, gnoscanRealmUrl } from "../chain/indexer";
 import { ContractStatus, statusAt } from "../chain/rules";
 import { formatGNOT } from "../chain/amount";
+import CountUp from "../components/reactbits/CountUp";
+import { GnotCountUp } from "../components/GnotCountUp";
 import { AGENT_ADDRESS } from "../chain/config";
 import { isGnoAddress } from "../chain/queries";
 import type { ProfileView } from "../chain/types";
@@ -125,11 +127,11 @@ export function WorkerLedger() {
       </section>
       <section className="ledger-stats" aria-label="Worker stats">
         <div className="ledger-stat">
-          <strong className="green">{profile ? formatGNOT(earned) : "—"}</strong>
+          <strong className="green">{profile ? <GnotCountUp ugnot={earned} duration={0.7} /> : "—"}</strong>
           <p>GNOT earned</p>
         </div>
         <div className="ledger-stat">
-          <strong>{profile ? String(paidCount) : "—"}</strong>
+          <strong>{profile ? <CountUp to={paidCount} duration={0.7} /> : "—"}</strong>
           <p>quests paid</p>
         </div>
         {isAgent ? (
@@ -150,7 +152,7 @@ export function WorkerLedger() {
               <p>in progress</p>
             </div>
             <div className="ledger-stat">
-              <strong>{profile ? formatGNOT(spent) : "—"}</strong>
+              <strong>{profile ? <GnotCountUp ugnot={spent} duration={0.7} /> : "—"}</strong>
               <p>GNOT posted</p>
             </div>
           </>

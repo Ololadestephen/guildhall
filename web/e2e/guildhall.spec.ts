@@ -411,11 +411,16 @@ test("rejected signature: friendly top-right toast, auto-dismiss, hover pauses",
 
   const toastEl = page.locator(".toast", { hasText: "No worries — nothing was sent." });
   await expect(toastEl).toBeVisible();
-  // Top-right corner: right edge in the right third, above mid-viewport.
-  const box = (await toastEl.boundingBox())!;
+  // The stack itself is pinned top-right under the header; other toasts may
+  // legitimately sit above ours, so assert on the stack, not the item's y.
+  const stack = page.locator(".toast-stack");
+  const sbox = (await stack.boundingBox())!;
   const vw = page.viewportSize()!.width;
+  expect(sbox.x + sbox.width).toBeGreaterThan(vw * 0.66);
+  expect(sbox.y).toBeLessThan(120);
+  const box = (await toastEl.boundingBox())!;
   expect(box.x + box.width).toBeGreaterThan(vw * 0.66);
-  expect(box.y).toBeLessThan(200);
+  expect(box.y).toBeGreaterThanOrEqual(sbox.y);
 
   // Hover pauses auto-dismiss; leaving restarts the 6 s timer.
   await toastEl.hover();

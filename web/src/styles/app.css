@@ -88,3 +88,16 @@ html{background:var(--paper)}body{font-size:14px;line-height:1.7}h1,h2,h3,h4{fon
 .tx-details{margin-top:12px;font-size:11px}
 .tx-details summary{cursor:pointer;color:var(--muted);font-weight:600}
 .tx-details p{margin-top:6px;overflow-wrap:anywhere;font-size:10px;color:var(--muted)}
+
+/* React Bits integration: neutral tile chrome + overlay spotlight */
+.spotlight-overlay{padding:0;border-radius:inherit;background:transparent;box-shadow:none;display:block;height:100%}
+.spotlight-overlay .spotlight-card__light{z-index:2}
+.spotlight-overlay .spotlight-card__border,.spotlight-overlay .spotlight-card__edge{display:none}
+.al-plain,.toast-al-item{background:none!important;box-shadow:none!important;padding:0!important;cursor:default!important;border-radius:0!important;align-items:stretch}
+.al-plain .animated-list__rim,.toast-al-item .animated-list__rim{display:none}
+@media(hover:hover){.al-plain:hover,.toast-al-item:hover{filter:none}}
+.activity-al,.toast-al{--al-width:100%}
+.activity-al .animated-list__viewport,.toast-al .animated-list__viewport{max-height:none!important;overflow:visible}
+.animated-list__indicator{display:none}
+.magnet-inline{display:inline-block}
+.toast-al .animated-list__track{gap:10px}

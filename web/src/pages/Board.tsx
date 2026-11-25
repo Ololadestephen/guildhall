@@ -6,9 +6,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
 import { fetchAllQuests } from "../chain/store";
 import { ContractStatus, statusAt } from "../chain/rules";
-import { formatGNOT } from "../chain/amount";
 import { NoticeCard } from "../components/NoticeCard";
 import { Icon } from "../components/icons";
+import CountUp from "../components/reactbits/CountUp";
+import { GnotCountUp } from "../components/GnotCountUp";
 import { QuestSkeleton, ReadError, StateBox, StaleNote } from "../components/common";
 import { useChainClock } from "../app/chainTime";
 import { useWallet } from "../app/wallet";
@@ -78,11 +79,11 @@ export function Board() {
           <p>Find a notice worth your time. The reward is already locked.</p>
           <div className="board-meta">
             <span>
-              <strong>{state.kind === "ok" ? String(openCount) : "—"}</strong> open quests
+              <strong>{state.kind === "ok" ? <CountUp to={openCount} duration={0.7} /> : "—"}</strong> open quests
             </span>
             <span>
               <strong className="mono">
-                {state.kind === "ok" ? `${formatGNOT(openSum)} GNOT` : "—"}
+                {state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "—"}
               </strong>{" "}
               locked
             </span>

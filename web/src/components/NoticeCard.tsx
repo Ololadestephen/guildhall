@@ -8,6 +8,7 @@ import { formatGNOT } from "../chain/amount";
 import { StatusPill } from "./common";
 import { Icon } from "./icons";
 import { ContractStatus } from "../chain/rules";
+import SpotlightCard from "./reactbits/SpotlightCard";
 
 export function NoticeCard({ quest, height }: { quest: QuestView; height: bigint }) {
   const st = statusAt(quest, height);
@@ -17,6 +18,14 @@ export function NoticeCard({ quest, height }: { quest: QuestView; height: bigint
       className="notice notice-card"
       aria-label={`${quest.title}, ${formatGNOT(quest.reward)} GNOT, ${st === ContractStatus.Paid ? "Paid" : "open"}`}
     >
+      <SpotlightCard
+        className="spotlight-overlay"
+        spotlightColor="rgba(148, 186, 156, 0.5)"
+        intensity={0.55}
+        borderGlow={0}
+        grain={0}
+        theme="light"
+      >
       <div className="notice-top">
         <span className="eyebrow">QUEST {String(quest.id).padStart(3, "0")}</span>
         <div className="reward">
@@ -32,6 +41,7 @@ export function NoticeCard({ quest, height }: { quest: QuestView; height: bigint
           {st === ContractStatus.Paid ? "Reward released" : "Reward locked in realm"} <Icon name="arrow" />
         </span>
       </div>
+      </SpotlightCard>
     </Link>
   );
 }
