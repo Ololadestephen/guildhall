@@ -10,6 +10,7 @@ import { gnoscanAccountUrl, gnoscanRealmUrl } from "../chain/indexer";
 import { ContractStatus, statusAt } from "../chain/rules";
 import { formatGNOT } from "../chain/amount";
 import { AGENT_ADDRESS } from "../chain/config";
+import { isGnoAddress } from "../chain/queries";
 import type { ProfileView } from "../chain/types";
 import { Icon } from "../components/icons";
 import { QuestSkeleton, ReadError, StateBox, StatusPill, addrLabel } from "../components/common";
@@ -31,9 +32,14 @@ export function WorkerLedger() {
   const [tab, setTab] = useState<string>("completed");
   const h = clock.sample?.height ?? 0n;
   const isAgent = address === AGENT_ADDRESS;
+  const valid = isGnoAddress(address);
 
   const { state: board, refresh } = useChainQuery("board", fetchAllQuests, 8000);
-  const { state: prof } = useChainQuery<ProfileView>(`profile:${address}`, () => fetchProfile(address), 8000);
+  const { state: prof } = useChainQuery<ProfileView>(
+    `profile:${valid ? address : "invalid"}`,
+    () => fetchProfile(address),
+    8000,
+  );
 
   const quests = board.kind === "ok" ? board.data.quests : [];
   const mine = useMemo(() => {
@@ -52,6 +58,28 @@ export function WorkerLedger() {
   const earned = profile?.earned ?? mine.completed.reduce((n, q) => n + q.reward, 0n);
   const paidCount = profile?.paid ?? mine.completed.length;
   const spent = profile?.spent ?? 0n;
+
+  if (!valid) {
+    return (
+      <main id="main" className="wrap">
+        <div className="page-title">
+          <div>
+            <div className="eyebrow">INVALID ADDRESS</div>
+            <h1>That isn’t an address.</h1>
+          </div>
+        </div>
+        <StateBox
+          icon="file"
+          title="Address didn’t check out"
+          body="A gno.land address starts with g1 and is 40 characters. Check the link and try again."
+        >
+          <Link to="/quests" className="btn secondary" style={{ marginTop: 22 }}>
+            Back to the board
+          </Link>
+        </StateBox>
+      </main>
+    );
+  }
 
   const copyAddr = async () => {
     try {

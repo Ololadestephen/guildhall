@@ -8,6 +8,7 @@ import { useChainQuery } from "../app/chainQuery";
 import { useChainClock } from "../app/chainTime";
 import { useWallet } from "../app/wallet";
 import { fetchQuest } from "../chain/store";
+import { isQuestIdParam } from "../chain/queries";
 import { fetchRealmTxs, gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
 import {
   ContractStatus,
@@ -152,9 +153,9 @@ function Actions({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: bi
 }
 
 export function QuestDetail() {
-  const { id: raw } = useParams();
-  const id = Number(raw);
-  const valid = Number.isInteger(id) && id > 0;
+  const { id: raw = "" } = useParams();
+  const valid = isQuestIdParam(raw);
+  const id = valid ? Number(raw) : -1;
   const clock = useChainClock();
   const wallet = useWallet();
   const h = clock.sample?.height ?? 0n;
@@ -312,8 +313,8 @@ export function QuestDetail() {
                 <p>
                   <strong>Quiet poster? You still have a path to payment.</strong>
                   <br />
-                  The poster can accept or reject during review. After the window ends, the worker
-                  can call ClaimPayout. The realm enforces the deadline.
+                  The poster can accept at any time. They can reject until the review window ends;
+                  after it ends, the worker can call ClaimPayout — whichever lands first wins.
                 </p>
               </div>
               <section className="activity">

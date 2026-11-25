@@ -61,7 +61,7 @@ export function About() {
               <div className="rule">
                 <Icon name="file" />
                 <h3>Review the proof.</h3>
-                <p>The poster can accept or reject during review. There is no refund after submission.</p>
+                <p>The poster can accept at any time after submission; they can reject only until the review window ends. There is no refund after submission.</p>
               </div>
               <div className="rule">
                 <Icon name="hourglass" />

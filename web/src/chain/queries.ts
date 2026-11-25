@@ -70,28 +70,54 @@ return "{\\"size\\":" + itoa(int64(quests.Size())) +
 
 // A page of quests by id range [from, to] inclusive.
 export function questsRangeExpr(from: number, to: number): string {
+  const lo = safeUint(from, "range start");
+  const hi = safeUint(to, "range end");
+  if (hi < lo) throw new Error("range end before start");
   return `func() string {
 ${PREAMBLE}
 s := "["
-for id := int64(${from}); id <= int64(${to}); id++ {
-  if id > int64(${from}) { s += "," }
+for id := int64(${lo}); id <= int64(${hi}); id++ {
+  if id > int64(${lo}) { s += "," }
   s += questJSON(uint64(id))
 }
 return s + "]"
 }()`;
 }
 
+// ── Input validation ────────────────────────────────────────────────────────
+// Every value interpolated into qeval code MUST pass these first — the
+// expression is evaluated as Gno code, so an unchecked string is injection.
+
+/** bech32 address: "g1" + 38 chars from the bech32 data charset. */
+export function isGnoAddress(addr: string): boolean {
+  return /^g1[02-9ac-hj-np-z]{38}$/.test(addr);
+}
+
+/** Route id like "3": 1-19 digits, no leading zero, fits int64. */
+export function isQuestIdParam(raw: string): boolean {
+  return /^[1-9][0-9]{0,18}$/.test(raw);
+}
+
+function safeUint(v: number, what: string): number {
+  if (!Number.isInteger(v) || v < 1 || v > Number.MAX_SAFE_INTEGER) {
+    throw new Error(`${what} must be a positive integer`);
+  }
+  return v;
+}
+
 // One quest by id.
 export function questExpr(id: number): string {
+  const n = safeUint(id, "quest id");
   return `func() string {
 ${PREAMBLE}
-return questJSON(uint64(${id}))
+return questJSON(uint64(${n}))
 }()`;
 }
 
 // Profile for an address: existence flag + counters + id lists.
 // profiles tree key is addr.String(); missing => exists:false, zeros.
 export function profileExpr(addr: string): string {
+  if (!isGnoAddress(addr)) throw new Error("invalid gno address");
   return `func() string {
 ${PREAMBLE}
 s := "{\\"exists\\":"

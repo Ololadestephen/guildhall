@@ -298,8 +298,9 @@ export function PostQuest() {
               <Icon name="hourglass" />
               <p>
                 <strong>Review on time. Or the worker can claim.</strong>
-                <br />A submission starts the realm’s review window. Check the proof before that
-                deadline. No refunds after submission.
+                <br />A submission starts the realm’s review window. Reject before that deadline —
+                after it, the worker can claim the payout. Accept stays possible at any time. No
+                refunds after submission.
               </p>
             </div>
           </section>
