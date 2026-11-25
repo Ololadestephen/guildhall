@@ -27,13 +27,16 @@ export async function fetchTotals(): Promise<Totals> {
 // All quests, fetched in id-order pages of QUEST_PAGE_SIZE.
 export async function fetchAllQuests(): Promise<{ totals: Totals; quests: QuestView[] }> {
   const totals = await fetchTotals();
-  const quests: QuestView[] = [];
+  const ranges: [number, number][] = [];
   for (let from = 1; from <= totals.size; from += QUEST_PAGE_SIZE) {
-    const to = Math.min(from + QUEST_PAGE_SIZE - 1, totals.size);
-    const page = toQuestList(payload(await qeval(REALM_PATH, questsRangeExpr(from, to))));
-    quests.push(...page);
+    ranges.push([from, Math.min(from + QUEST_PAGE_SIZE - 1, totals.size)]);
   }
-  return { totals, quests };
+  const pages = await Promise.all(
+    ranges.map(async ([from, to]) =>
+      toQuestList(payload(await qeval(REALM_PATH, questsRangeExpr(from, to)))),
+    ),
+  );
+  return { totals, quests: pages.flat() };
 }
 
 // One quest; null when the id is beyond quests.Size() (never posted).

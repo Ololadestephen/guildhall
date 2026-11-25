@@ -43,7 +43,6 @@ import SpotlightCard from "../components/reactbits/SpotlightCard";
 import { GnotCountUp } from "../components/GnotCountUp";
 import {
   NotConnectedBanner,
-  QuestSkeleton,
   ReadError,
   StateBox,
   StatusPill,
@@ -474,7 +473,24 @@ export function QuestDetail() {
         <span className="mono">q/{id}</span>
       </div>
       {state.kind === "loading" ? (
-        <QuestSkeleton label="quest" />
+        <>
+          <div className="page-title">
+            <div className="quest-title">
+              <div className="skeleton sk-line sk-short" style={{ width: 120, marginBottom: 14 }} />
+              <div className="skeleton sk-title" style={{ maxWidth: 560 }} />
+              <div className="skeleton sk-line" style={{ maxWidth: 300, marginTop: 14 }} />
+            </div>
+          </div>
+          <div className="quest-layout">
+            <article className="quest-body">
+              <div className="skeleton-card" style={{ minHeight: 96, marginBottom: 28 }} />
+              <div className="skeleton-card" style={{ minHeight: 640 }} />
+            </article>
+            <aside className="reward-panel">
+              <div className="skeleton-card" style={{ minHeight: 460, border: 0, padding: 0 }} />
+            </aside>
+          </div>
+        </>
       ) : state.kind === "error" ? (
         <ReadError message={state.message} onRetry={refresh} />
       ) : !quest || st === null ? (

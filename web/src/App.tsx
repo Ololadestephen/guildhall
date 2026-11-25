@@ -1,16 +1,19 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { ChainTimeProvider } from "./app/chainTime";
 import { ToastProvider } from "./app/toast";
 import { WalletProvider } from "./app/wallet";
 import { Shell } from "./app/Shell";
 import { Landing } from "./pages/Landing";
-import { Board } from "./pages/Board";
-import { QuestDetail } from "./pages/QuestDetail";
-import { PostQuest } from "./pages/PostQuest";
-import { WorkerLedger } from "./pages/WorkerLedger";
-import { Me } from "./pages/Me";
-import { About } from "./pages/About";
+
+// Route-level code splitting: the landing page stays in the entry chunk;
+// everything else loads on demand so first paint doesn't pay for it.
+const Board = lazy(() => import("./pages/Board").then((m) => ({ default: m.Board })));
+const QuestDetail = lazy(() => import("./pages/QuestDetail").then((m) => ({ default: m.QuestDetail })));
+const PostQuest = lazy(() => import("./pages/PostQuest").then((m) => ({ default: m.PostQuest })));
+const WorkerLedger = lazy(() => import("./pages/WorkerLedger").then((m) => ({ default: m.WorkerLedger })));
+const Me = lazy(() => import("./pages/Me").then((m) => ({ default: m.Me })));
+const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
 
 // New page opens at the top. Pathname-only dependency: query changes (board
 // filters) and in-page #hash anchors keep their position, and POP navigation
@@ -33,16 +36,18 @@ export default function App() {
         <ToastProvider>
           <WalletProvider>
             <Shell>
-              <Routes>
-                <Route path="/" element={<Landing />} />
-                <Route path="/quests" element={<Board />} />
-                <Route path="/quests/:id" element={<QuestDetail />} />
-                <Route path="/post" element={<PostQuest />} />
-                <Route path="/workers/:address" element={<WorkerLedger />} />
-                <Route path="/me" element={<Me />} />
-                <Route path="/about" element={<About />} />
-                <Route path="*" element={<Landing />} />
-              </Routes>
+              <Suspense fallback={<div style={{ minHeight: "60vh" }} />}>
+                <Routes>
+                  <Route path="/" element={<Landing />} />
+                  <Route path="/quests" element={<Board />} />
+                  <Route path="/quests/:id" element={<QuestDetail />} />
+                  <Route path="/post" element={<PostQuest />} />
+                  <Route path="/workers/:address" element={<WorkerLedger />} />
+                  <Route path="/me" element={<Me />} />
+                  <Route path="/about" element={<About />} />
+                  <Route path="*" element={<Landing />} />
+                </Routes>
+              </Suspense>
             </Shell>
           </WalletProvider>
         </ToastProvider>
