@@ -6,6 +6,7 @@ private/
 *.private.*
 .env
 .env.*
+!.env.example
 *.mnemonic
 *.key
 *.pem
@@ -19,3 +20,9 @@ scorecard.png
 .DS_Store
 .idea/
 .vscode/
+
+# web app
+web/node_modules/
+web/dist/
+test-results/
+playwright-report/
