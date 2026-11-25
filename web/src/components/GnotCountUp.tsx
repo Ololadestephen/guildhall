@@ -4,6 +4,29 @@ import { useState } from "react";
 import CountUp from "./reactbits/CountUp";
 import { formatGNOT } from "../chain/amount";
 
+// Integer count-up that animates a single time, then renders the plain
+// value so polling updates never restart the animation.
+export function CountUpOnce({
+  to,
+  duration = 0.7,
+  className,
+}: {
+  to: number;
+  duration?: number;
+  className?: string;
+}) {
+  const [done, setDone] = useState(false);
+  if (done) return <span className={className}>{to}</span>;
+  return (
+    <CountUp
+      to={to}
+      duration={duration}
+      onEnd={() => setDone(true)}
+      className={className ?? ""}
+    />
+  );
+}
+
 export function GnotCountUp({
   ugnot,
   duration = 0.65,
