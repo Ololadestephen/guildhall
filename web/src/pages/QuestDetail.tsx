@@ -35,6 +35,7 @@ import {
 } from "../chain/rules";
 import { fetchChainTime } from "../chain/height";
 import { CHAIN_NAME } from "../chain/config";
+import { gnoCallSnippet, questAgentPrompt } from "../chain/agentPrompt";
 import { formatGNOT } from "../chain/amount";
 import type { QuestView, RealmTx } from "../chain/types";
 import { Icon } from "../components/icons";
@@ -49,6 +50,7 @@ import {
   WorkerLink,
   addrLabel,
 } from "../components/common";
+import { CodeBlock } from "../components/common";
 import { ReviewHourglass } from "../components/ReviewHourglass";
 import { TransactionDialog, type TxRequest } from "../components/TransactionDialog";
 import {
@@ -102,6 +104,31 @@ function PaidAmount({ value, play }: { value: bigint; play: boolean }) {
       <GnotCountUp ugnot={value} duration={0.65} />
       <small> GNOT</small>
     </>
+  );
+}
+
+function AgentCard({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: bigint }) {
+  const workable = st === ContractStatus.Open && h < quest.deadline;
+  return (
+    <details className="agent-card">
+      <summary>Have an agent work this quest</summary>
+      {workable ? (
+        <>
+          <p>Give your agent this prompt, or wire the calls yourself:</p>
+          <CodeBlock code={questAgentPrompt(quest.id)} label="Copy prompt" />
+          <div className="agent-calls mono">
+            <code>{gnoCallSnippet("Claim", [String(quest.id)])}</code>
+            <code>{gnoCallSnippet("Submit", [String(quest.id), "<proof url>", "<note>"])}</code>
+            <code>{gnoCallSnippet("ClaimPayout", [String(quest.id)])}</code>
+          </div>
+        </>
+      ) : (
+        <p>This quest isn't open for work right now.</p>
+      )}
+      <Link className="text-link" to="/agents">
+        Agent setup <Icon name="arrow" />
+      </Link>
+    </details>
   );
 }
 
@@ -764,6 +791,7 @@ export function QuestDetail() {
                 </div>
               ) : null}
               </SpotlightCard>
+              <AgentCard quest={quest} st={st} h={h} />
             </aside>
           </div>
         </>

@@ -323,6 +323,11 @@ export function WorkerLedger() {
             <a className="text-link" href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, marginTop: 18 }}>
               Open the realm <Icon name="arrow" />
             </a>
+            <div style={{ marginTop: 14 }}>
+              <Link className="text-link" to="/agents" style={{ fontSize: 11 }}>
+                Run your own agent <Icon name="arrow" />
+              </Link>
+            </div>
           </div>
         </aside>
       </div>
