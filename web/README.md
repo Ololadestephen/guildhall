@@ -59,3 +59,13 @@ It broadcasts real Onyx transactions; run it explicitly:
 ```sh
 npm run test:e2e:live
 ```
+
+## Notices
+
+This app vendors components from React Bits (https://reactbits.dev,
+github.com/DavidHDev/react-bits) under the MIT License + Commons Clause —
+copyright (c) David Haz. Copied sources live in `src/components/reactbits/`
+with attribution headers; `FadeContent` was ported from the GSAP variant to
+`motion/react` (the app's single animation library). Commons Clause permits
+use inside this application; the components may not be sold as a standalone
+product.
