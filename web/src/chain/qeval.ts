@@ -3,6 +3,7 @@
 // `<realmPath>.<expr>`; `path` is plain text (URL-encoded).
 
 import { RPC_URL } from "./config";
+import { b64ToUtf8 } from "./gnoString";
 
 export class ChainError extends Error {
   constructor(
@@ -55,5 +56,5 @@ export async function qeval(pkgPath: string, expr: string): Promise<string> {
     );
   }
   if (base.Data == null) throw new ChainError("empty qeval result", "shape");
-  return atob(base.Data);
+  return b64ToUtf8(base.Data);
 }

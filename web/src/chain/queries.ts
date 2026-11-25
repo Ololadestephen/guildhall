@@ -22,7 +22,9 @@ jesc := func(s string) string {
     } else if c < 32 {
       o += "\\\\u00" + string("0123456789abcdef"[c>>4]) + string("0123456789abcdef"[c&15])
     } else {
-      o += string(c)
+      // raw byte, including UTF-8 continuation bytes >= 0x80: string(c)
+      // would convert the byte to rune U+00XX and mangle multibyte chars.
+      o += s[i:i+1]
     }
   }
   return o

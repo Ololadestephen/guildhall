@@ -62,6 +62,18 @@ export function decodeGnoStringLiteral(lit: string): string {
 }
 
 /**
+ * base64 → UTF-8 string. `atob` yields a Latin-1 byte string, which mangles
+ * multibyte chars (an em-dash arrives as â€\x94) before the repr decoder
+ * ever sees them — decode the bytes properly.
+ */
+export function b64ToUtf8(b64: string): string {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+/**
  * Extract and decode the first double-quoted string in a qeval result
  * like `("payload" string)`. Returns null if the shape isn't found.
  */

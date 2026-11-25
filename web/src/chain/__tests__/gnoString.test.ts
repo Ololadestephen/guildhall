@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  b64ToUtf8,
   decodeGnoStringLiteral,
   decodeQevalInt,
   decodeQevalString,
 } from "../gnoString";
+
+describe("b64ToUtf8", () => {
+  const utf8ToB64 = (s: string) => {
+    let bin = "";
+    new TextEncoder().encode(s).forEach((b) => (bin += String.fromCharCode(b)));
+    return btoa(bin);
+  };
+  it("decodes multibyte UTF-8 (atob alone mangles it)", () => {
+    // "—" is e2 80 94; plain atob gives the mojibake "â€\x94".
+    expect(b64ToUtf8(utf8ToB64("needed — the proof"))).toBe("needed — the proof");
+    expect(b64ToUtf8(utf8ToB64("café ☁ 日本語"))).toBe("café ☁ 日本語");
+  });
+});
 
 describe("decodeGnoStringLiteral", () => {
   it("decodes simple escapes", () => {

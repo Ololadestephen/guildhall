@@ -2,6 +2,7 @@
 
 import { RPC_URL } from "./config";
 import { ChainError } from "./qeval";
+import { b64ToUtf8 } from "./gnoString";
 
 interface AbciData {
   result?: {
@@ -24,7 +25,7 @@ async function abciData(path: string): Promise<string> {
   if (body.error) throw new ChainError(`RPC error: ${body.error.data ?? body.error.message}`, "network");
   const data = body.result?.response?.ResponseBase?.Data;
   if (data == null) throw new ChainError("empty abci result", "shape");
-  return atob(data);
+  return b64ToUtf8(data);
 }
 
 /** ugnot balance for an address ("0" when the account doesn't exist yet). */
