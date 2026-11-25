@@ -442,18 +442,18 @@ export function QuestDetail() {
     window.setTimeout(refreshTxs, 12000);
     if (kind === "accept" || kind === "payout") {
       setJustPaid(true);
-      toast("Paid — the reward was released to the worker.");
+      toast("Paid — the reward was released to the worker.", { kind: "success" });
     } else if (kind === "claim") {
-      toast("Claimed — the notice is yours until the lease ends.");
+      toast("Claimed — the notice is yours until the lease ends.", { kind: "success" });
     } else if (kind === "submit") {
-      toast("Proof submitted — the poster’s review window is open.");
+      toast("Proof submitted — the poster’s review window is open.", { kind: "success" });
       setProofURL("");
       setProofNote("");
     } else if (kind === "reject") {
-      toast("Rejected — the quest is open again.");
+      toast("Rejected — the quest is open again.", { kind: "success" });
       setRejectReason("");
     } else if (kind) {
-      toast("Done — the board has been refreshed.");
+      toast("Done — the board has been refreshed.", { kind: "success" });
     }
   }, [refresh, refreshTxs, wallet, toast]);
 

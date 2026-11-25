@@ -8,7 +8,8 @@ import { gnoscanTxUrl } from "../chain/indexer";
 import { formatGNOT } from "../chain/amount";
 import { useWallet } from "../app/wallet";
 import { useWatchedTx, watchTx } from "../app/txWatch";
-import { isRejection, realmErrorCopy, walletErrorCopy } from "../wallet/errors";
+import { friendlyError, isRejection, realmErrorCopy, type FriendlyError } from "../wallet/errors";
+import { useToast } from "../app/toast";
 import type { ContractTx } from "../wallet/adena";
 
 export interface TxRequest {
@@ -42,8 +43,9 @@ export function TransactionDialog({
   onConfirmed?: (hash: string | null) => void;
 }) {
   const wallet = useWallet();
+  const { toast } = useToast();
   const [phase, setPhase] = useState<Phase>("review");
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<FriendlyError | null>(null);
   const [hash, setHash] = useState<string | null>(null);
   const [ack, setAck] = useState(false);
   const watched = useWatchedTx(hash);
@@ -82,17 +84,28 @@ export function TransactionDialog({
     };
   }, [onClose]);
 
-  // Notify when the watched tx confirms.
+  // Notify when the watched tx confirms (or fails) — once each.
+  const toastedPhase = useRef<string | null>(null);
   useEffect(() => {
-    if (watched?.phase === "confirmed") onConfirmed?.(hash);
-  }, [watched?.phase, onConfirmed, hash]);
+    if (!watched || toastedPhase.current === watched.phase) return;
+    if (watched.phase === "confirmed") {
+      toastedPhase.current = "confirmed";
+      onConfirmed?.(hash);
+    } else if (watched.phase === "failed") {
+      toastedPhase.current = "failed";
+      const f = watched.log
+        ? (realmErrorCopy(watched.log) ?? { title: "The realm rejected the transaction." })
+        : { title: "The realm rejected the transaction." };
+      toast(f.title, { hint: f.hint, kind: "error" });
+    }
+  }, [watched, onConfirmed, hash, toast]);
 
   const send = useCallback(async () => {
     setErr(null);
     if (req.validate) {
       const bad = req.validate();
       if (bad) {
-        setErr(bad);
+        setErr({ title: bad });
         setPhase("error");
         return;
       }
@@ -101,12 +114,12 @@ export function TransactionDialog({
     try {
       const why = await req.recheck();
       if (why) {
-        setErr(why);
+        setErr({ title: why });
         setPhase("error");
         return;
       }
     } catch {
-      setErr("Couldn't re-check the quest — try again.");
+      setErr({ title: "Couldn’t re-check the quest — try again." });
       setPhase("error");
       return;
     }
@@ -118,18 +131,27 @@ export function TransactionDialog({
       watchTx(res.hash, req.title);
       setPhase("sent");
     } catch (e) {
+      const f = friendlyError(e);
       if (isRejection(e)) {
+        // Neutral — the user chose to stop.
+        toast(f.title, { hint: f.hint, kind: "info" });
         setPhase("rejected");
       } else {
-        setErr(walletErrorCopy(e));
+        toast(f.title, { hint: f.hint, kind: "error" });
+        setErr(f);
         setPhase("error");
       }
     }
-  }, [req, wallet]);
+  }, [req, wallet, toast]);
 
   const failedRealm = watched?.phase === "failed";
-  const failedCopy = failedRealm
-    ? (watched.log && realmErrorCopy(watched.log)) || watched.log || "The realm rejected the transaction."
+  const failedCopy: FriendlyError | null = failedRealm
+    ? (watched.log
+        ? (realmErrorCopy(watched.log) ?? {
+            title: "The realm rejected the transaction.",
+            detail: watched.log,
+          })
+        : { title: "The realm rejected the transaction." })
     : null;
 
   return (
@@ -214,10 +236,29 @@ export function TransactionDialog({
                     ? "Confirmation unknown"
                     : "Broadcast"}
             </h2>
-            {failedRealm ? (
-              <p>{failedCopy}</p>
+            {failedRealm && failedCopy ? (
+              <>
+                <p>
+                  {failedCopy.title}
+                  {failedCopy.hint ? <> {failedCopy.hint}</> : null}
+                </p>
+                {failedCopy.detail ? (
+                  <details className="tx-details">
+                    <summary>Details</summary>
+                    <p className="mono">{failedCopy.detail}</p>
+                  </details>
+                ) : null}
+              </>
             ) : watched?.phase === "unknown" ? (
-              <p>{watched.log}</p>
+              <>
+                <p>Sent — but confirmation timed out. It may still land on chain.</p>
+                {watched.log ? (
+                  <details className="tx-details">
+                    <summary>Details</summary>
+                    <p className="mono">{watched.log}</p>
+                  </details>
+                ) : null}
+              </>
             ) : (
               <p>
                 {watched?.phase === "confirmed"
@@ -258,7 +299,16 @@ export function TransactionDialog({
         {phase === "error" ? (
           <>
             <h2 id="tx-dialog-title">Couldn’t send</h2>
-            <p>{err}</p>
+            <p>
+              {err?.title}
+              {err?.hint ? <> {err.hint}</> : null}
+            </p>
+            {err?.detail ? (
+              <details className="tx-details">
+                <summary>Details</summary>
+                <p className="mono">{err.detail}</p>
+              </details>
+            ) : null}
             <div className="actions" style={{ marginTop: 18 }}>
               <button type="button" className="btn secondary full" onClick={() => setPhase("review")}>
                 Back

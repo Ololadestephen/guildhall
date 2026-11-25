@@ -178,15 +178,15 @@ export function PostQuest() {
         .then((o) => o && postedQuestId(o))
         .then((qid) => {
           if (qid != null) {
-            toast(`Quest #${qid} is on the board.`);
+            toast(`Quest #${qid} is on the board.`, { kind: "success" });
             nav(`/quests/${qid}`);
           } else {
-            toast("Posted — see it on the board.");
+            toast("Posted — see it on the board.", { kind: "success" });
             nav("/quests");
           }
         })
         .catch(() => {
-          toast("Posted — see it on the board.");
+          toast("Posted — see it on the board.", { kind: "success" });
           nav("/quests");
         });
     } else {

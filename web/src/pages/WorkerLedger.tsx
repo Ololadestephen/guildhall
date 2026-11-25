@@ -84,9 +84,9 @@ export function WorkerLedger() {
   const copyAddr = async () => {
     try {
       await navigator.clipboard.writeText(address);
-      toast("Address copied.");
+      toast("Address copied.", { kind: "success" });
     } catch {
-      toast("Copy failed — select the address text instead.");
+      toast("Couldn’t copy automatically.", { hint: "Select the address text and copy it manually.", kind: "error" });
     }
   };
 

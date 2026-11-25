@@ -387,3 +387,40 @@ test("route change opens the new page at the top", async ({ page }) => {
   await expect(page).toHaveURL(/\/about$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test("rejected signature: friendly top-right toast, auto-dismiss, hover pauses", async ({ page }) => {
+  const h = await chainHeight();
+  const id = await seedQuest("poster", {
+    title: "E2E toast check",
+    spec: "Quest for the notification test. Claim is rejected on purpose.",
+    lease: 600,
+    review: 1200,
+    deadline: h + 20000,
+    rewardUgnot: 1_000_000,
+  });
+
+  await injectAdena(page, "workerA");
+  await openQuest(page, id);
+  await page.evaluate(() => {
+    (window as unknown as { __ghRejectOnce: boolean }).__ghRejectOnce = true;
+  });
+  await page.getByRole("button", { name: "Claim this quest" }).click();
+  const modal = page.locator(".modal");
+  await modal.getByRole("button", { name: "Sign with Adena" }).click();
+  await expect(modal.getByRole("heading", { name: "Nothing was sent" })).toBeVisible();
+
+  const toastEl = page.locator(".toast", { hasText: "No worries — nothing was sent." });
+  await expect(toastEl).toBeVisible();
+  // Top-right corner: right edge in the right third, above mid-viewport.
+  const box = (await toastEl.boundingBox())!;
+  const vw = page.viewportSize()!.width;
+  expect(box.x + box.width).toBeGreaterThan(vw * 0.66);
+  expect(box.y).toBeLessThan(200);
+
+  // Hover pauses auto-dismiss; leaving restarts the 6 s timer.
+  await toastEl.hover();
+  await page.waitForTimeout(7000);
+  await expect(toastEl).toBeVisible();
+  await page.mouse.move(vw / 2, 700);
+  await expect(toastEl).toBeHidden({ timeout: 8_000 });
+});

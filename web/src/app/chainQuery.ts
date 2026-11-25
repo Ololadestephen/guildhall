@@ -4,6 +4,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReadState } from "../chain/types";
+import { friendlyError } from "../wallet/errors";
+import { emitToast } from "./toast";
 
 type Entry = {
   state: ReadState<unknown>;
@@ -11,6 +13,7 @@ type Entry = {
   inflight: Promise<void> | null;
   timer: ReturnType<typeof setInterval> | null;
   refs: number;
+  failed: boolean;
 };
 
 const cache = new Map<string, Entry>();
@@ -18,7 +21,7 @@ const cache = new Map<string, Entry>();
 function entry(key: string): Entry {
   let e = cache.get(key);
   if (!e) {
-    e = { state: { kind: "loading" }, listeners: new Set(), inflight: null, timer: null, refs: 0 };
+    e = { state: { kind: "loading" }, listeners: new Set(), inflight: null, timer: null, refs: 0, failed: false };
     cache.set(key, e);
   }
   return e;
@@ -30,7 +33,15 @@ async function run(e: Entry, fetcher: () => Promise<unknown>) {
     try {
       const data = await fetcher();
       e.state = { kind: "ok", data, stale: false };
+      e.failed = false;
     } catch (err) {
+      if (!e.failed) {
+        // Transient notice once per resource — the page keeps its own
+        // persistent error card / stale marking.
+        e.failed = true;
+        const f = friendlyError(err);
+        emitToast({ title: f.title, hint: f.hint, kind: "error" });
+      }
       const prev = e.state.kind === "ok" ? e.state.data : undefined;
       if (prev !== undefined) {
         e.state = { kind: "ok", data: prev, stale: true };

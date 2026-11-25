@@ -22,6 +22,8 @@ import {
   type ContractTx,
   type WalletProvider as Signer,
 } from "../wallet/adena";
+import { friendlyError } from "../wallet/errors";
+import { useToast } from "./toast";
 
 export type WalletStatus =
   | "absent" // no window.adena — install prompt
@@ -94,7 +96,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [chainId, setChainId] = useState<string | null>(null);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { toast } = useToast();
   const addressRef = useRef<string | null>(null);
   addressRef.current = address;
 
@@ -151,17 +153,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       return;
     }
     setStatus("connecting");
-    setNotice(null);
     p
       .establish("Guildhall")
       .then(async () => {
         await applyAccount(p);
       })
       .catch((e: unknown) => {
-        setStatus(e instanceof WalletError && /REJECTED$/.test(e.type) ? "denied" : "disconnected");
-        if (e instanceof WalletError && !/REJECTED$/.test(e.type)) setNotice(e.message);
+        const rejected = e instanceof WalletError && /REJECTED$/.test(e.type);
+        setStatus(rejected ? "denied" : "disconnected");
+        if (e instanceof WalletError && !rejected) {
+          const f = friendlyError(e);
+          toast(f.title, { hint: f.hint, kind: "error" });
+        }
       });
-  }, [provider, detectAdena, applyAccount]);
+  }, [provider, detectAdena, applyAccount, toast]);
 
   const switchChain = useCallback(async () => {
     if (!provider) return;
@@ -217,11 +222,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           onCheckAgain={detectAdena}
           onClose={() => setDialogOpen(false)}
         />
-      ) : null}
-      {notice ? (
-        <div className="banner" role="alert" style={{ margin: "12px auto", maxWidth: 1200 }}>
-          <p>{notice}</p>
-        </div>
       ) : null}
     </WalletCtx.Provider>
   );
