@@ -71,3 +71,14 @@ html{background:var(--paper)}body{font-size:14px;line-height:1.7}h1,h2,h3,h4{fon
 .page-landing .header .network{color:#F5F7F0}
 ::selection{background:#C3CBCD;color:#181818}
 
+.wax.pop{animation:stamp .45s ease-out both}
+@media(prefers-reduced-motion:reduce){.wax.pop{animation:none}}
+.tx-bar{position:fixed;z-index:140;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;max-width:92vw}
+.tx-chip{display:flex;align-items:center;gap:9px;background:var(--ink);color:#FFFDF5;padding:10px 13px;border-radius:10px;font-size:11px;box-shadow:var(--shadow)}
+.tx-chip.confirmed{background:var(--green)}
+.tx-chip.failed{background:#7A3B32}
+.tx-chip.unknown{background:#6B5A33}
+.tx-chip a{color:inherit;display:inline-flex}
+.tx-chip .quiet-button{color:inherit;padding:2px}
+.tx-chip .dot{width:6px;height:6px;background:var(--brass);border-radius:50%;animation:pulse 1.1s ease-in-out infinite}
+@media(max-width:760px){.tx-bar{right:12px;left:12px;bottom:12px}}

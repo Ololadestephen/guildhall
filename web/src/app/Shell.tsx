@@ -3,10 +3,46 @@
 
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { AGENT_ADDRESS, GITHUB_URL, GNOWEB_URL, REALM_PATH } from "../chain/config";
-import { gnoscanRealmUrl } from "../chain/indexer";
+import { AGENT_ADDRESS, CHAIN_NAME, GITHUB_URL, GNOWEB_URL, REALM_PATH } from "../chain/config";
+import { gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
 import { useWallet } from "./wallet";
+import { dismissTx, useWatchedTxs } from "./txWatch";
+import { addrLabel } from "../components/common";
 import { Icon, Logo } from "../components/icons";
+
+// Watched txs stay observable here after the dialog closes — nothing is
+// re-sent; this bar only reflects broadcasts that already happened.
+function TxBar() {
+  const txs = useWatchedTxs();
+  if (!txs.length) return null;
+  return (
+    <div className="tx-bar" role="status" aria-live="polite">
+      {txs.map((t) => (
+        <div key={t.hash} className={`tx-chip ${t.phase}`}>
+          {t.phase === "broadcast" ? <span className="dot" aria-hidden="true" /> : null}
+          <span>
+            {t.label} —{" "}
+            {t.phase === "broadcast"
+              ? "broadcasting…"
+              : t.phase === "confirmed"
+                ? "confirmed"
+                : t.phase === "failed"
+                  ? "failed on chain"
+                  : "confirmation unknown"}
+          </span>
+          <a href={gnoscanTxUrl(t.hash)} target="_blank" rel="noopener noreferrer" aria-label="View on Gnoscan">
+            <Icon name="external" />
+          </a>
+          {t.phase !== "broadcast" ? (
+            <button type="button" className="quiet-button" aria-label="Dismiss" onClick={() => dismissTx(t.hash)}>
+              <Icon name="close" />
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function Header() {
   const [menu, setMenu] = useState(false);
@@ -29,18 +65,37 @@ function Header() {
         <div className="header-actions">
           <span className="network">
             <i className="dot" />
-            ONYX TESTNET
+            {CHAIN_NAME.toUpperCase()}
           </span>
           <Link className="btn small secondary desktop-post" to="/post">
             Post a quest <Icon name="plus" />
           </Link>
-          <button
-            type="button"
-            className={`btn small wallet-btn ${wallet.status === "disconnected" ? "" : "secondary"}`}
-            onClick={wallet.connect}
-          >
-            Connect wallet
-          </button>
+          {wallet.status === "connected" && wallet.address ? (
+            <Link className="btn small secondary wallet-btn" to="/me">
+              {addrLabel(wallet.address)}
+            </Link>
+          ) : wallet.status === "wrong-chain" ? (
+            <button
+              type="button"
+              className="btn small secondary wallet-btn"
+              onClick={() => void wallet.switchChain()}
+            >
+              Wrong network
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn small wallet-btn"
+              onClick={wallet.connect}
+              disabled={wallet.status === "connecting"}
+            >
+              {wallet.status === "connecting"
+                ? "Connecting…"
+                : wallet.status === "denied"
+                  ? "Retry connect"
+                  : "Connect wallet"}
+            </button>
+          )}
           <button
             className="menu-btn"
             type="button"
@@ -156,6 +211,7 @@ function CloudFooter() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
+  const wallet = useWallet();
   const landing = loc.pathname === "/";
   useEffect(() => {
     document.body.className = landing ? "page-landing" : "";
@@ -166,8 +222,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Header />
+      {wallet.status === "wrong-chain" ? (
+        <div className="wrap">
+          <div className="banner error" role="alert" style={{ marginTop: 14 }}>
+            <Icon name="alert" />
+            <p>
+              <strong>Adena is on a different network.</strong>
+              <br />
+              Signing is paused — switch to {CHAIN_NAME} to post, claim or review.
+            </p>
+            <button
+              type="button"
+              className="btn small secondary"
+              onClick={() => void wallet.switchChain()}
+            >
+              Switch
+            </button>
+          </div>
+        </div>
+      ) : null}
       {children}
       {landing ? <CloudFooter /> : <StandardFooter />}
+      <TxBar />
     </>
   );
 }

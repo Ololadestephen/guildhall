@@ -2,23 +2,33 @@
 // verified tx links, reward panel with eligibility-derived action (disabled —
 // wallet lands in the write milestone).
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
 import { useChainClock } from "../app/chainTime";
 import { useWallet } from "../app/wallet";
+import { useToast } from "../app/toast";
 import { fetchQuest } from "../chain/store";
 import { isQuestIdParam } from "../chain/queries";
 import { fetchRealmTxs, gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
 import {
   ContractStatus,
+  MaxNote,
+  MaxURL,
+  byteLen,
+  canAccept,
   canCancel,
   canClaimPayout,
+  canRefund,
+  canReject,
   canSubmit,
   claimBlockReason,
+  submitBlockReason,
   reviewEnd,
   statusAt,
 } from "../chain/rules";
+import { fetchChainTime } from "../chain/height";
+import { CHAIN_NAME } from "../chain/config";
 import { formatGNOT } from "../chain/amount";
 import type { QuestView, RealmTx } from "../chain/types";
 import { Icon } from "../components/icons";
@@ -32,8 +42,20 @@ import {
   addrLabel,
 } from "../components/common";
 import { ReviewHourglass } from "../components/ReviewHourglass";
+import { TransactionDialog, type TxRequest } from "../components/TransactionDialog";
+import {
+  buildAccept,
+  buildCancel,
+  buildClaim,
+  buildClaimPayout,
+  buildRefund,
+  buildReject,
+  buildSubmit,
+} from "../wallet/tx";
 
 const JOURNEY = ["Posted", "Claimed", "In review", "Paid"];
+
+type TxKind = "claim" | "submit" | "accept" | "reject" | "payout" | "refund" | "cancel";
 
 function journeyIndex(st: ContractStatus): number {
   switch (st) {
@@ -55,14 +77,51 @@ function estMinutes(blocks: bigint, blockSeconds: number): string {
   return `~${Math.max(1, Math.round(mins))} minutes`;
 }
 
-function Actions({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: bigint }) {
+// The paid moment: a 650 ms count-up of the released reward. Honours
+// prefers-reduced-motion by jumping straight to the final value.
+function PaidAmount({ value, play }: { value: bigint; play: boolean }) {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (!play) {
+      setShown(value);
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value);
+      return;
+    }
+    const start = performance.now();
+    const dur = 650;
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / dur);
+      setShown((value * BigInt(Math.round(p * 1000))) / 1000n);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [play, value]);
+  return (
+    <>
+      {formatGNOT(shown)}
+      <small> GNOT</small>
+    </>
+  );
+}
+
+function Actions({
+  quest,
+  st,
+  h,
+  openTx,
+}: {
+  quest: QuestView;
+  st: ContractStatus;
+  h: bigint;
+  openTx: (kind: TxKind) => void;
+}) {
   const wallet = useWallet();
   const me = wallet.address ?? "";
-  const connect = (label: string) => (
-    <button type="button" className="btn full" onClick={wallet.connect}>
-      {label}
-    </button>
-  );
 
   if (st === ContractStatus.Paid) {
     return (
@@ -78,13 +137,34 @@ function Actions({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: bi
       </Link>
     );
   }
-  if (!me) {
-    // disconnected visitor — the label names the action they'd take
-    if (st === ContractStatus.Open) return connect("Connect to claim");
-    if (st === ContractStatus.Claimed) return connect("Connect to submit proof");
-    return connect("Connect to continue");
+  if (!wallet.ready) {
+    if (wallet.status === "wrong-chain") {
+      return (
+        <button type="button" className="btn full" onClick={() => void wallet.switchChain()}>
+          Switch to {CHAIN_NAME}
+        </button>
+      );
+    }
+    if (st === ContractStatus.Open) {
+      return (
+        <button type="button" className="btn full" onClick={wallet.connect}>
+          {me === quest.poster ? "Connect to manage" : "Connect to claim"}
+        </button>
+      );
+    }
+    if (st === ContractStatus.Claimed) {
+      return (
+        <button type="button" className="btn full" onClick={wallet.connect}>
+          Connect to submit proof
+        </button>
+      );
+    }
+    return (
+      <button type="button" className="btn full" onClick={wallet.connect}>
+        Connect to continue
+      </button>
+    );
   }
-  // connected states (unreachable while wallet is a stub, kept for W2)
   if (st === ContractStatus.Open) {
     const why = claimBlockReason(quest, h, me);
     if (me === quest.poster) {
@@ -92,15 +172,26 @@ function Actions({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: bi
         <>
           <p className="terms-note">You posted this quest. A different account must claim it.</p>
           {canCancel(quest, h, me) ? (
-            <button type="button" className="btn secondary full" disabled>
+            <button type="button" className="btn secondary full" onClick={() => openTx("cancel")}>
               Cancel &amp; refund reward
+            </button>
+          ) : null}
+          {canRefund(quest, h, me) ? (
+            <button type="button" className="btn secondary full" onClick={() => openTx("refund")}>
+              Refund {formatGNOT(quest.reward)} GNOT
             </button>
           ) : null}
         </>
       );
     }
     return (
-      <button type="button" className="btn full" disabled={why !== null} title={why ?? undefined}>
+      <button
+        type="button"
+        className="btn full"
+        disabled={why !== null}
+        title={why ?? undefined}
+        onClick={() => openTx("claim")}
+      >
         Claim this quest <Icon name="arrow" />
       </button>
     );
@@ -114,7 +205,15 @@ function Actions({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: bi
             <br />
             Submit your proof before the claim lease ends.
           </p>
-          <a href="#proof-form" className="btn full">
+          <a
+            href="#proof-form"
+            className="btn full"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById("proof-form")?.scrollIntoView({ behavior: "smooth" });
+              document.getElementById("proof-url")?.focus();
+            }}
+          >
             Add your proof <Icon name="arrow" />
           </a>
         </>
@@ -126,19 +225,28 @@ function Actions({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: bi
     if (me === quest.poster) {
       return (
         <>
-          <button type="button" className="btn green full" disabled>
+          <button type="button" className="btn green full" onClick={() => openTx("accept")}>
             Accept &amp; pay {formatGNOT(quest.reward)} GNOT
           </button>
-          <button type="button" className="btn secondary full" disabled>
-            Request changes / reject
-          </button>
+          {canReject(quest, h, me) ? (
+            <button type="button" className="btn secondary full" onClick={() => openTx("reject")}>
+              Request changes / reject
+            </button>
+          ) : (
+            <p className="fine-print">The review window has closed — the worker can claim the payout.</p>
+          )}
         </>
       );
     }
     const can = me === quest.worker && canClaimPayout(quest, h, me);
     return (
       <>
-        <button type="button" className={`btn full ${can ? "green" : ""}`} disabled={!can}>
+        <button
+          type="button"
+          className={`btn full ${can ? "green" : ""}`}
+          disabled={!can}
+          onClick={() => openTx("payout")}
+        >
           {can ? `Claim ${formatGNOT(quest.reward)} GNOT payout` : "Awaiting poster review"}
         </button>
         <p className="fine-print">
@@ -158,6 +266,7 @@ export function QuestDetail() {
   const id = valid ? Number(raw) : -1;
   const clock = useChainClock();
   const wallet = useWallet();
+  const { toast } = useToast();
   const h = clock.sample?.height ?? 0n;
 
   const { state, refresh } = useChainQuery<QuestView | null>(
@@ -174,6 +283,159 @@ export function QuestDetail() {
 
   const quest = state.kind === "ok" ? state.data : null;
   const st = quest ? statusAt(quest, h) : null;
+  const me = wallet.address ?? "";
+
+  const [txKind, setTxKind] = useState<TxKind | null>(null);
+  const [justPaid, setJustPaid] = useState(false);
+  const [proofURL, setProofURL] = useState("");
+  const [proofNote, setProofNote] = useState("");
+  const [rejectReason, setRejectReason] = useState("");
+  const pendingKind = useRef<TxKind | null>(null);
+
+  // Fresh-quest + fresh-height recheck, run inside the dialog right before
+  // Adena is asked to sign (spec: abort if eligibility changed meanwhile).
+  const recheck = useCallback(
+    (check: (q: QuestView, h: bigint) => string | null) => async () => {
+      const [fresh, ct] = await Promise.all([fetchQuest(id), fetchChainTime()]);
+      if (!fresh) return "The quest isn’t on the board anymore.";
+      return check(fresh, ct.height);
+    },
+    [id],
+  );
+
+  const openTx = useCallback(
+    (kind: TxKind) => {
+      pendingKind.current = kind;
+      setTxKind(kind);
+    },
+    [],
+  );
+
+  // The request is rebuilt every render so input fields (proof URL, reject
+  // reason) are read live by validate/build rather than snapshotted.
+  const txReq: TxRequest | null = useMemo(() => {
+    if (!quest || !txKind) return null;
+    const qid = quest.id;
+    const reqs: Record<TxKind, TxRequest> = {
+        claim: {
+          title: "Claim this quest",
+          detail: `Reserves the notice for you for ${String(quest.leaseBlocks)} blocks (${estMinutes(quest.leaseBlocks, clock.blockSeconds)}). Submit your proof before the lease ends.`,
+          build: (caller) => buildClaim(caller, BigInt(qid)),
+          recheck: recheck((q, hh) => {
+            const why = claimBlockReason(q, hh, me);
+            if (why === "quest is not open") return "Someone else claimed it first — the board has been refreshed.";
+            return why;
+          }),
+        },
+        submit: {
+          title: "Submit proof",
+          detail: "The proof URL and note are recorded on the realm. Once submitted, the poster cannot refund the reward.",
+          build: (caller) => buildSubmit(caller, BigInt(qid), proofURL.trim(), proofNote),
+          validate: () => {
+            const url = proofURL.trim();
+            if (!/^https?:\/\//.test(url)) return "Proof must be an http:// or https:// URL.";
+            if (byteLen(url) > MaxURL) return `Proof URL is over ${MaxURL} bytes.`;
+            if (byteLen(proofNote) > MaxNote) return `The note is over ${MaxNote} bytes.`;
+            return null;
+          },
+          recheck: recheck((q, hh) => {
+            const why = submitBlockReason(q, hh, me);
+            return why ? `The window changed: ${why}.` : null;
+          }),
+        },
+        accept: {
+          title: "Accept & pay",
+          detail: "Releases the locked reward to the worker. This cannot be undone.",
+          amount: quest.reward,
+          recipient: quest.worker || undefined,
+          build: (caller) => buildAccept(caller, BigInt(qid)),
+          recheck: recheck((q) =>
+            canAccept(q, me) ? null : "The quest is no longer awaiting your review.",
+          ),
+        },
+        reject: {
+          title: "Reject the work",
+          detail: "Sends the quest back to the board as Open and clears the worker. A short reason is required — it is recorded in the quest history.",
+          extra: (
+            <div className="form-group" style={{ marginTop: 16 }}>
+              <label htmlFor="reject-reason">Reason</label>
+              <textarea
+                id="reject-reason"
+                className="input"
+                rows={3}
+                maxLength={600}
+                placeholder="What would make this acceptable?"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+              />
+              <p className="help">Required · at most {MaxNote} bytes.</p>
+            </div>
+          ),
+          validate: () => {
+            const r = rejectReason.trim();
+            if (!r) return "A reason is required to reject.";
+            if (byteLen(r) > MaxNote) return `The reason is over ${MaxNote} bytes.`;
+            return null;
+          },
+          build: (caller) => buildReject(caller, BigInt(qid), rejectReason.trim()),
+          recheck: recheck((q, hh) =>
+            canReject(q, hh, me) ? null : "The review window has closed or the quest changed.",
+          ),
+        },
+        payout: {
+          title: "Claim payout",
+          detail: "The review window has ended without a review — the realm releases the reward to you.",
+          amount: quest.reward,
+          recipient: me || undefined,
+          build: (caller) => buildClaimPayout(caller, BigInt(qid)),
+          recheck: recheck((q, hh) =>
+            canClaimPayout(q, hh, me)
+              ? null
+              : "The quest changed — the payout isn’t available to you right now.",
+          ),
+        },
+        refund: {
+          title: "Refund reward",
+          detail: `The deadline passed with nothing submitted. Returns ${formatGNOT(quest.reward)} GNOT to you.`,
+          amount: quest.reward,
+          build: (caller) => buildRefund(caller, BigInt(qid)),
+          recheck: recheck((q, hh) =>
+            canRefund(q, hh, me) ? null : "The quest changed — a refund isn’t available right now.",
+          ),
+        },
+        cancel: {
+          title: "Cancel & refund",
+          detail: `Removes the notice and returns ${formatGNOT(quest.reward)} GNOT to you. Possible while the quest is open.`,
+          amount: quest.reward,
+          build: (caller) => buildCancel(caller, BigInt(qid)),
+          recheck: recheck((q, hh) =>
+            canCancel(q, hh, me) ? null : "The quest is no longer open — it can’t be cancelled.",
+          ),
+        },
+    };
+    return reqs[txKind];
+  }, [quest, txKind, me, clock.blockSeconds, recheck, proofURL, proofNote, rejectReason]);
+
+  const onConfirmed = useCallback(() => {
+    const kind = pendingKind.current;
+    refresh();
+    void wallet.refreshBalance();
+    if (kind === "accept" || kind === "payout") {
+      setJustPaid(true);
+      toast("Paid — the reward was released to the worker.");
+    } else if (kind === "claim") {
+      toast("Claimed — the notice is yours until the lease ends.");
+    } else if (kind === "submit") {
+      toast("Proof submitted — the poster’s review window is open.");
+      setProofURL("");
+      setProofNote("");
+    } else if (kind === "reject") {
+      toast("Rejected — the quest is open again.");
+      setRejectReason("");
+    } else if (kind) {
+      toast("Done — the board has been refreshed.");
+    }
+  }, [refresh, wallet, toast]);
 
   if (!valid) {
     return (
@@ -228,8 +490,8 @@ export function QuestDetail() {
               </div>
               <h1>{quest.title}</h1>
               <p>
-                Posted by <WorkerLink address={quest.poster}>{addrLabel(quest.poster)}</WorkerLink> ·
-                Onyx testnet
+                Posted by <WorkerLink address={quest.poster}>{addrLabel(quest.poster)}</WorkerLink> ·{" "}
+                {CHAIN_NAME}
               </p>
             </div>
           </div>
@@ -253,7 +515,7 @@ export function QuestDetail() {
               </div>
               {st === ContractStatus.Paid ? (
                 <div className="paid-panel">
-                  <div className="wax">Paid</div>
+                  <div className={`wax${justPaid ? " pop" : ""}`}>Paid</div>
                   <div>
                     <h3>A fair day’s work.</h3>
                     <p>
@@ -276,6 +538,47 @@ export function QuestDetail() {
               ) : null}
               <h3>The work</h3>
               <p>{quest.spec}</p>
+              {st === ContractStatus.Claimed && me === quest.worker && canSubmit(quest, h, me) ? (
+                <form
+                  id="proof-form"
+                  className="proof-box"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    openTx("submit");
+                  }}
+                >
+                  <div className="eyebrow">YOUR SUBMISSION</div>
+                  <h3 style={{ marginTop: 10 }}>Ready for review?</h3>
+                  <p>A public proof URL and a short note are all the poster needs.</p>
+                  <div className="form-group" style={{ marginTop: 16 }}>
+                    <label htmlFor="proof-url">Proof URL</label>
+                    <input
+                      id="proof-url"
+                      className="input"
+                      type="url"
+                      required
+                      placeholder="https://…"
+                      value={proofURL}
+                      onChange={(e) => setProofURL(e.target.value)}
+                    />
+                    <p className="help">http/https only · at most {MaxURL} bytes.</p>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="proof-note">Note for the poster (optional)</label>
+                    <textarea
+                      id="proof-note"
+                      className="input"
+                      rows={3}
+                      value={proofNote}
+                      onChange={(e) => setProofNote(e.target.value)}
+                    />
+                    <p className="help">At most {MaxNote} bytes.</p>
+                  </div>
+                  <button type="submit" className="btn full">
+                    Submit proof <Icon name="arrow" />
+                  </button>
+                </form>
+              ) : null}
               {st === ContractStatus.Submitted || st === ContractStatus.Paid ? (
                 <div className="proof-box">
                   <div className="eyebrow">WORKER SUBMISSION</div>
@@ -350,8 +653,7 @@ export function QuestDetail() {
             <aside className="reward-panel">
               <div className="eyebrow brass">{st === ContractStatus.Paid ? "REWARD RELEASED" : "THE REWARD"}</div>
               <div className="amount">
-                {formatGNOT(quest.reward)}
-                <small> GNOT</small>
+                <PaidAmount value={quest.reward} play={justPaid} />
               </div>
               <p>
                 {st === ContractStatus.Paid
@@ -367,7 +669,7 @@ export function QuestDetail() {
               </div>
               <div className="detail-row">
                 <span>Network</span>
-                <b>Onyx testnet</b>
+                <b>{CHAIN_NAME}</b>
               </div>
               <div className="detail-row">
                 <span>Claim lease</span>
@@ -385,7 +687,7 @@ export function QuestDetail() {
                 </div>
               ) : null}
               <div className="line" />
-              <Actions quest={quest} st={st} h={h} />
+              <Actions quest={quest} st={st} h={h} openTx={openTx} />
               <p className="fine-print">
                 {wallet.status === "disconnected"
                   ? "Connect Adena to sign. Browsing is always free."
@@ -402,6 +704,17 @@ export function QuestDetail() {
           </div>
         </>
       )}
+      {txReq ? (
+        <TransactionDialog
+          req={txReq}
+          onClose={() => {
+            setTxKind(null);
+            setJustPaid(false);
+            refresh();
+          }}
+          onConfirmed={onConfirmed}
+        />
+      ) : null}
     </main>
   );
 }

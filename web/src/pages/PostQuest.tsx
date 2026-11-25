@@ -1,12 +1,15 @@
 // Post quest: full form per design (title/brief/reward + Advanced timing),
 // byte-length contract validation, live notice preview, cost summary.
-// Submit stays disabled until the wallet milestone — it always says
-// "Connect wallet" and preserves the draft.
+// The draft survives in sessionStorage across connect/reject/failure;
+// confirmed posts resolve the new quest id from the tx's QuestPosted event.
 
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useChainClock } from "../app/chainTime";
 import { useWallet } from "../app/wallet";
+import { useToast } from "../app/toast";
+import { fetchChainTime } from "../chain/height";
+import { fetchBalance, fetchTxOutcome, postedQuestId } from "../chain/txStatus";
 import { formatGNOT, parseGNOT } from "../chain/amount";
 import {
   MaxBlocks,
@@ -20,6 +23,24 @@ import { Icon } from "../components/icons";
 import { NotConnectedBanner } from "../components/common";
 import { StatusPill } from "../components/common";
 import { ContractStatus } from "../chain/rules";
+import { TransactionDialog, type TxRequest } from "../components/TransactionDialog";
+import { buildPost } from "../wallet/tx";
+
+// Headroom the poster needs on top of the reward for the network fee
+// (spec: warn when reward > balance - 1 GNOT).
+const FEE_HEADROOM = 1_000_000n;
+
+const DRAFT_KEY = "guildhall:post-draft";
+
+function loadDraft(): Draft {
+  try {
+    const s = sessionStorage.getItem(DRAFT_KEY);
+    if (s) return { ...DEFAULTS, ...(JSON.parse(s) as Partial<Draft>) };
+  } catch {
+    /* ignore */
+  }
+  return DEFAULTS;
+}
 
 interface Draft {
   title: string;
@@ -44,10 +65,21 @@ const DEFAULTS: Draft = {
 export function PostQuest() {
   const wallet = useWallet();
   const clock = useChainClock();
-  const [d, setD] = useState<Draft>(DEFAULTS);
+  const nav = useNavigate();
+  const { toast } = useToast();
+  const [d, setD] = useState<Draft>(loadDraft);
   const [touched, setTouched] = useState(false);
   const [advanced, setAdvanced] = useState(false);
+  const [txReq, setTxReq] = useState<TxRequest | null>(null);
   const h = clock.sample?.height ?? 0n;
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    } catch {
+      /* ignore */
+    }
+  }, [d]);
 
   // Default deadline: now + 7 days of blocks at the observed block time.
   const defaultDeadline = h > 0n ? h + BigInt(Math.round((7 * 86400) / clock.blockSeconds)) : 0n;
@@ -85,13 +117,78 @@ export function PostQuest() {
     else if (parsed.lease != null && parsed.deadline <= h + parsed.lease)
       e.deadline = "Must be beyond the current height plus the lease.";
     if (!d.ack) e.ack = "Required — the reward is locked once posted.";
+    if (
+      wallet.ready &&
+      wallet.balance != null &&
+      parsed.rewardUgnot != null &&
+      parsed.rewardUgnot > 0n &&
+      parsed.rewardUgnot + FEE_HEADROOM > wallet.balance
+    ) {
+      e.balance = `Your balance (${formatGNOT(wallet.balance)} GNOT) can’t cover the reward plus ~1 GNOT of fee headroom.`;
+    }
     return e;
-  }, [d, parsed, h]);
+  }, [d, parsed, h, wallet.ready, wallet.balance]);
 
   const valid = Object.keys(errors).length === 0;
   const show = (k: string) => touched && errors[k];
 
   const set = (k: keyof Draft, v: string | boolean) => setD((p) => ({ ...p, [k]: v }));
+
+  const openPost = () => {
+    const { rewardUgnot, lease, review, deadline } = parsed;
+    if (rewardUgnot == null || lease == null || review == null || deadline == null) return;
+    const title = d.title.trim();
+    const spec = d.spec;
+    setTxReq({
+      title: "Post quest",
+      detail: `Sends ${formatGNOT(rewardUgnot)} GNOT with the call — the realm locks it until the quest is paid or returned.`,
+      amount: rewardUgnot,
+      build: (caller) =>
+        buildPost(caller, { title, spec, leaseBlocks: lease, reviewBlocks: review, deadline, rewardUgnot }),
+      recheck: async () => {
+        const ct = await fetchChainTime();
+        if (deadline <= ct.height) return "The deadline block already passed — bump it and try again.";
+        const me = wallet.address;
+        if (me) {
+          const bal = await fetchBalance(me).catch(() => null);
+          if (bal != null && rewardUgnot + FEE_HEADROOM > bal) {
+            return "Your balance no longer covers the reward plus the fee.";
+          }
+        }
+        return null;
+      },
+    });
+  };
+
+  const onPosted = (hash: string | null) => {
+    void wallet.refreshBalance();
+    setD(DEFAULTS);
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+    // Resolve the new quest id from the tx's QuestPosted event.
+    if (hash) {
+      void fetchTxOutcome(hash)
+        .then((o) => o && postedQuestId(o))
+        .then((qid) => {
+          if (qid != null) {
+            toast(`Quest #${qid} is on the board.`);
+            nav(`/quests/${qid}`);
+          } else {
+            toast("Posted — see it on the board.");
+            nav("/quests");
+          }
+        })
+        .catch(() => {
+          toast("Posted — see it on the board.");
+          nav("/quests");
+        });
+    } else {
+      nav("/quests");
+    }
+  };
 
   return (
     <main id="main" className="wrap narrow">
@@ -112,7 +209,12 @@ export function PostQuest() {
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (valid) wallet.connect();
+            if (!valid) return;
+            if (!wallet.ready) {
+              wallet.connect();
+              return;
+            }
+            openPost();
           }}
         >
           <section className="form-section">
@@ -310,7 +412,6 @@ export function PostQuest() {
                 type="checkbox"
                 id="post-ack"
                 name="ack"
-                required
                 checked={d.ack}
                 onChange={(e) => set("ack", e.target.checked)}
                 aria-describedby="post-ack-err"
@@ -325,17 +426,31 @@ export function PostQuest() {
                 {errors.ack}
               </p>
             ) : null}
+            {show("balance") ? (
+              <p className="help" role="alert" style={{ color: "var(--red)" }}>
+                {errors.balance}
+              </p>
+            ) : null}
             <div className="actions">
-              <button type="submit" className="btn">
-                Connect wallet to post <Icon name="arrow" />
-              </button>
+              {wallet.status === "wrong-chain" ? (
+                <button type="button" className="btn" onClick={() => void wallet.switchChain()}>
+                  Switch to {CHAIN_NAME} <Icon name="arrow" />
+                </button>
+              ) : (
+                <button type="submit" className="btn">
+                  {wallet.ready
+                    ? `Post quest · ${parsed.rewardUgnot != null ? formatGNOT(parsed.rewardUgnot) : "—"} GNOT`
+                    : "Connect wallet to post"}{" "}
+                  <Icon name="arrow" />
+                </button>
+              )}
               <Link className="btn secondary" to="/quests">
                 Back to board
               </Link>
             </div>
             <p className="help terms-note" style={{ marginTop: 13 }}>
-              Nothing is sent until you approve the transaction in Adena. Wallet support arrives
-              with the write milestone — your draft stays on this page.
+              Nothing is sent until you approve the transaction in Adena — your draft stays on this
+              page either way.
             </p>
           </section>
         </form>
@@ -370,7 +485,13 @@ export function PostQuest() {
             </div>
             <div className="detail-row">
               <span>Your balance</span>
-              <b className="mono">— connect wallet</b>
+              <b className="mono">
+                {wallet.ready
+                  ? wallet.balance != null
+                    ? `${formatGNOT(wallet.balance)} GNOT`
+                    : "reading…"
+                  : "— connect wallet"}
+              </b>
             </div>
             <div className="detail-row total">
               <span>Due when posting</span>
@@ -387,6 +508,13 @@ export function PostQuest() {
           </Link>
         </aside>
       </div>
+      {txReq ? (
+        <TransactionDialog
+          req={txReq}
+          onClose={() => setTxReq(null)}
+          onConfirmed={onPosted}
+        />
+      ) : null}
     </main>
   );
 }
