@@ -1,0 +1,19 @@
+{
+  "jsonrpc": "2.0",
+  "id": "",
+  "result": {
+    "response": {
+      "ResponseBase": {
+        "Error": null,
+        "Data": "KCJ7XCJpZFwiOjIsXCJ0aXRsZVwiOlwiU2x1Z2lmeSBwYWNrYWdlIGluIEdub1wiLFwic3BlY1wiOlwiV3JpdGUgYSBHbm8gZnVuY3Rpb24gYFNsdWdpZnkodGl0bGUgc3RyaW5nKSBzdHJpbmdgOiBsb3dlcmNhc2Ugb3V0cHV0LCBBU0NJSSBsZXR0ZXJzIGFuZCBkaWdpdHMgb25seSwgc2luZ2xlIGh5cGhlbnMgYmV0d2VlbiB3b3Jkcywgbm8gbGVhZGluZyBvciB0cmFpbGluZyBoeXBoZW5zLiBJbmNsdWRlIGEgc2x1Z2lmeV90ZXN0LmdubyBjb3ZlcmluZyBhdCBsZWFzdCA1IGNhc2VzIGFuZCBgZ25vIHRlc3RgIG11c3QgcGFzcy4gUHVibGlzaCBib3RoIGZpbGVzIGFzIGEgcHVibGljIEdpdEh1YiBnaXN0IChub3Qgc2VjcmV0KSBhbmQgc3VibWl0IHRoZSBnaXN0IFVSTCBhcyBwcm9vZi5cIixcInBvc3RlclwiOlwiZzFqdHl0c3dlenE0eXZkY2Q0Y2Y0ZmdsNDMwajM5eXFtcHF5bGMwN1wiLFwid29ya2VyXCI6XCJnMXRlYThuMnUzbXlyaGY5ZzRqanIyaHZsenA0OGZlZXZ0Nmw2aDdzXCIsXCJyZXdhcmRcIjo1MDAwMDAwLFwibGVhc2VCbG9ja3NcIjo2MDAsXCJyZXZpZXdCbG9ja3NcIjoxMjAwLFwiZGVhZGxpbmVcIjoxNDE4NzQwLFwibGVhc2VFbmRcIjoxMzk5NDEyLFwic3RhdHVzXCI6MyxcImF1dG9QYWlkXCI6ZmFsc2UsXCJwcm9vZlVSTFwiOlwiaHR0cHM6Ly9naXN0LmdpdGh1Yi5jb20vT2xvbGFkZXN0ZXBoZW4vYjhjOWUyZDdhMTdlMTk0MjUxNWZjZGQ0NmFjZmY4OTJcIixcIm5vdGVcIjpcIlNsdWdpZnkgKyBzbHVnaWZ5X3Rlc3QuZ25vICg5IGNhc2VzKSwgZ25vIHRlc3QgcGFzc2VzIG9uIGdubyB2MS44LjBcIixcInN1Ym1pdHRlZEF0XCI6MTM5ODgxOCxcImhpc3RvcnlcIjpbe1wiaGVpZ2h0XCI6MTM5ODc0NCxcImFjdG9yXCI6XCJnMWp0eXRzd2V6cTR5dmRjZDRjZjRmZ2w0MzBqMzl5cW1wcXlsYzA3XCIsXCJhY3Rpb25cIjpcInBvc3RlZFwiLFwiZGV0YWlsXCI6XCJcIn0se1wiaGVpZ2h0XCI6MTM5ODgxMixcImFjdG9yXCI6XCJnMXRlYThuMnUzbXlyaGY5ZzRqanIyaHZsenA0OGZlZXZ0Nmw2aDdzXCIsXCJhY3Rpb25cIjpcImNsYWltZWRcIixcImRldGFpbFwiOlwiXCJ9LHtcImhlaWdodFwiOjEzOTg4MTgsXCJhY3RvclwiOlwiZzF0ZWE4bjJ1M215cmhmOWc0ampyMmh2bHpwNDhmZWV2dDZsNmg3c1wiLFwiYWN0aW9uXCI6XCJzdWJtaXR0ZWRcIixcImRldGFpbFwiOlwiaHR0cHM6Ly9naXN0LmdpdGh1Yi5jb20vT2xvbGFkZXN0ZXBoZW4vYjhjOWUyZDdhMTdlMTk0MjUxNWZjZGQ0NmFjZmY4OTJcIn0se1wiaGVpZ2h0XCI6MTM5ODg3OCxcImFjdG9yXCI6XCJnMWp0eXRzd2V6cTR5dmRjZDRjZjRmZ2w0MzBqMzl5cW1wcXlsYzA3XCIsXCJhY3Rpb25cIjpcImFjY2VwdGVkXCIsXCJkZXRhaWxcIjpcIlwifV19IiBzdHJpbmcp",
+        "Events": null,
+        "Log": "",
+        "Info": ""
+      },
+      "Key": null,
+      "Value": null,
+      "Proof": null,
+      "Height": "0"
+    }
+  }
+}
