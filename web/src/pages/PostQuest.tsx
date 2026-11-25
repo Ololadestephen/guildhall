@@ -113,7 +113,11 @@ export function PostQuest() {
     if (parsed.review == null) e.review = "A whole number of blocks.";
     else if (parsed.review < BigInt(MinBlocks) || parsed.review > BigInt(MaxBlocks))
       e.review = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
-    if (parsed.deadline == null) e.deadline = "A whole block height.";
+    if (parsed.deadline == null)
+      e.deadline =
+        d.deadline.trim() === ""
+          ? "Still reading the current height — try again in a moment."
+          : "A whole block height.";
     else if (parsed.lease != null && parsed.deadline <= h + parsed.lease)
       e.deadline = "Must be beyond the current height plus the lease.";
     if (!d.ack) e.ack = "Required — the reward is locked once posted.";
@@ -209,7 +213,11 @@ export function PostQuest() {
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (!valid) return;
+            if (!valid) {
+              // Timing errors live inside the collapsed disclosure — reveal them.
+              if (errors.lease || errors.deadline) setAdvanced(true);
+              return;
+            }
             if (!wallet.ready) {
               wallet.connect();
               return;
