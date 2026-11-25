@@ -1,12 +1,13 @@
 // App shell: header (transparent over the landing clouds), mobile nav,
 // standard footer + cloud footer on the landing page.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Magnet from "../components/reactbits/Magnet";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { AGENT_ADDRESS, CHAIN_NAME, GITHUB_URL, GNOWEB_URL, REALM_PATH } from "../chain/config";
-import { gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
-import { useWallet } from "./wallet";
+import { gnoscanAccountUrl, gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
+import { useWallet, type Wallet } from "./wallet";
+import { useToast } from "./toast";
 import { dismissTx, useWatchedTxs } from "./txWatch";
 import { addrLabel } from "../components/common";
 import { Icon, Logo } from "../components/icons";
@@ -69,15 +70,8 @@ function Header() {
             <i className="dot" />
             {CHAIN_NAME.toUpperCase()}
           </span>
-          <Magnet padding={24} magnetStrength={4} disabled={!finePointer} wrapperClassName="magnet-inline">
-            <Link className="btn small secondary desktop-post" to="/post">
-              Post a quest <Icon name="plus" />
-            </Link>
-          </Magnet>
           {wallet.status === "connected" && wallet.address ? (
-            <Link className="btn small secondary wallet-btn" to="/me">
-              {addrLabel(wallet.address)}
-            </Link>
+            <WalletMenu wallet={wallet} />
           ) : wallet.status === "wrong-chain" ? (
             <button
               type="button"
@@ -118,8 +112,110 @@ function Header() {
         <Link to="/post">Post a quest</Link>
         <Link to={`/workers/${AGENT_ADDRESS}`}>Guild ledger</Link>
         <Link to="/about">About Guildhall</Link>
+        {wallet.status === "connected" && wallet.address ? (
+          <button type="button" className="mobile-disconnect" onClick={() => { setMenu(false); wallet.disconnect(); }}>
+            Disconnect {addrLabel(wallet.address)}
+          </button>
+        ) : null}
       </nav>
     </header>
+  );
+}
+
+// Connected wallet header button: opens a small menu (ledger, copy, gnoscan,
+// disconnect) instead of linking straight to /me.
+function WalletMenu({ wallet }: { wallet: Wallet }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const items = Array.from(
+        wrapRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+      );
+      if (e.key === "Escape") {
+        setOpen(false);
+        btnRef.current?.focus();
+      } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
+        e.preventDefault();
+        const i = items.indexOf(document.activeElement as HTMLElement);
+        const n = e.key === "ArrowDown" ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+        items[n]?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const copyAddr = async () => {
+    setOpen(false);
+    try {
+      await navigator.clipboard.writeText(wallet.address ?? "");
+      toast("Address copied.", { kind: "success" });
+    } catch {
+      toast("Couldn’t copy automatically.", { hint: "Copy the address manually.", kind: "error" });
+    }
+  };
+
+  return (
+    <div className="wallet-menu" ref={wrapRef}>
+      <button
+        type="button"
+        className="btn small secondary wallet-btn"
+        ref={btnRef}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        {addrLabel(wallet.address ?? "")} <Icon name="chevron-down" />
+      </button>
+      {open ? (
+        <div className="wallet-dd" role="menu" aria-label="Wallet">
+          <Link role="menuitem" to="/me" onClick={() => setOpen(false)}>
+            My ledger
+          </Link>
+          <button type="button" role="menuitem" onClick={() => void copyAddr()}>
+            Copy address
+          </button>
+          <a
+            role="menuitem"
+            href={gnoscanAccountUrl(wallet.address ?? "")}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+          >
+            View on Gnoscan
+          </a>
+          <div className="wallet-dd-sep" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              wallet.disconnect();
+            }}
+          >
+            Disconnect
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

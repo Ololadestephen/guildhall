@@ -42,6 +42,8 @@ export interface Wallet {
   ready: boolean;
   /** Present the connect flow (install prompt when Adena is absent). */
   connect: () => void;
+  /** Forget the local session (Adena has no disconnect API). */
+  disconnect: () => void;
   /** Switch Adena to the configured chain; adds the network when unknown. */
   switchChain: () => Promise<void>;
   refreshBalance: () => Promise<void>;
@@ -56,6 +58,7 @@ const WalletCtx = createContext<Wallet>({
   balance: null,
   ready: false,
   connect: () => {},
+  disconnect: () => {},
   switchChain: async () => {},
   refreshBalance: async () => {},
   sign: async () => {
@@ -65,6 +68,29 @@ const WalletCtx = createContext<Wallet>({
 
 export function useWallet(): Wallet {
   return useContext(WalletCtx);
+}
+
+// Adena's injected API has no disconnect: this flag is the app's record of an
+// explicit disconnect, so the silent whitelisted restore + change events below
+// don't snap straight back to connected.
+const DISCONNECT_KEY = "guildhall.walletDisconnected";
+
+export function isWalletDisconnected(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(DISCONNECT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setWalletDisconnected(v: boolean): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (v) localStorage.setItem(DISCONNECT_KEY, "1");
+    else localStorage.removeItem(DISCONNECT_KEY);
+  } catch {
+    /* storage unavailable — session-scoped disconnect still works */
+  }
 }
 
 export function WalletProvider({ children }: { children: ReactNode }) {
@@ -129,12 +155,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!provider) return;
     provider.onAccountChange(() => {
+      if (isWalletDisconnected()) return;
       void applyAccount().catch(() => setStatus("disconnected"));
     });
     provider.onNetworkChange(() => {
+      if (isWalletDisconnected()) return;
       void applyAccount().catch(() => {});
     });
-    // If the site was whitelisted before, GetAccount succeeds silently.
+    // If the site was whitelisted before, GetAccount succeeds silently — but
+    // never after an explicit disconnect.
+    if (isWalletDisconnected()) return;
     provider
       .getAccount()
       .then(async () => {
@@ -152,6 +182,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setDialogOpen(true);
       return;
     }
+    setWalletDisconnected(false);
     setStatus("connecting");
     p
       .establish("Guildhall")
@@ -167,6 +198,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         }
       });
   }, [provider, detectAdena, applyAccount, toast]);
+
+  const disconnect = useCallback(() => {
+    setWalletDisconnected(true);
+    setAddress(null);
+    setChainId(null);
+    setBalance(null);
+    setStatus(provider ? "disconnected" : "absent");
+    toast("Wallet disconnected.", {
+      hint: "To revoke access completely, remove this site under Adena’s Connected sites.",
+      kind: "info",
+    });
+  }, [provider, toast]);
 
   const switchChain = useCallback(async () => {
     if (!provider) return;
@@ -202,11 +245,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       balance,
       ready: status === "connected",
       connect,
+      disconnect,
       switchChain,
       refreshBalance,
       sign,
     }),
-    [status, address, chainId, balance, connect, switchChain, refreshBalance, sign],
+    [status, address, chainId, balance, connect, disconnect, switchChain, refreshBalance, sign],
   );
 
   return (

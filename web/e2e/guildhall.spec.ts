@@ -429,3 +429,46 @@ test("rejected signature: friendly top-right toast, auto-dismiss, hover pauses",
   await page.mouse.move(vw / 2, 700);
   await expect(toastEl).toBeHidden({ timeout: 8_000 });
 });
+
+test("(j) wallet menu: disconnect persists across reload, keyboard nav", async ({ page }) => {
+  await injectAdena(page, "poster");
+  await page.goto("/about");
+  // The whitelisted fake restores silently — connect only if it didn't.
+  const walletBtn = page.locator(".header .wallet-btn").first();
+  const connectBtn = page.getByRole("button", { name: "Connect wallet" }).first();
+  await expect(walletBtn.or(connectBtn)).toBeVisible({ timeout: 15_000 });
+  if (await connectBtn.isVisible()) await connectBtn.click();
+  await expect(walletBtn).toContainText("g1", { timeout: 15_000 });
+
+  // Keyboard: open, arrow through items, Esc closes + refocuses the button.
+  await walletBtn.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: "Wallet" });
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "My ledger" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Copy address" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "View on Gnoscan" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(walletBtn).toBeFocused();
+
+  // Disconnect: header flips back to Connect wallet, toast explains the flag.
+  await walletBtn.click();
+  await page.getByRole("menuitem", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Connect wallet" }).first()).toBeVisible();
+  await expect(page.locator(".toast", { hasText: "Wallet disconnected" })).toBeVisible();
+
+  // The fake extension's GetAccount always succeeds (whitelisted) — without the
+  // flag the reload would silently reconnect.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Connect wallet" }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // Connect again: flag clears, normal flow works.
+  await page.getByRole("button", { name: "Connect wallet" }).first().click();
+  await expect(page.locator(".header .wallet-btn").first()).toContainText("g1", {
+    timeout: 15_000,
+  });
+});

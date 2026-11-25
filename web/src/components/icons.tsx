@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   bot: '<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M2 11v5m20-5v5M8 12h.01M16 12h.01M8 16h8"/>',
   file: '<path d="M5 3h9l5 5v13H5zm9 0v6h5M8 13h8m-8 4h5"/>',
   chevron: '<path d="m9 5 7 7-7 7"/>',
+  "chevron-down": '<path d="m6 9 6 6 6-6"/>',
   alert: '<path d="m12 3 10 18H2zM12 9v5m0 3h.01"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V3H3v13h5"/>',
   refresh: '<path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/>',
