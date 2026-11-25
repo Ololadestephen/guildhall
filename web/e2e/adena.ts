@@ -4,11 +4,13 @@
 // return a signature rejection.
 
 import type { Page } from "@playwright/test";
-import { addressOf, callAs, type Identity } from "./chain";
+import { addressOf, callAs, CHAIN_ID, type Identity } from "./chain.ts";
 
 export interface FakeAdena {
   /** How many DoContract calls reached the broadcaster. */
   broadcasts(): number;
+  /** Hash + height of every committed tx (base64 hash). */
+  txs(): { hash: string; height: string }[];
 }
 
 export async function injectAdena(
@@ -17,10 +19,12 @@ export async function injectAdena(
   opts: { chainId?: string } = {},
 ): Promise<FakeAdena> {
   let calls = 0;
+  const txs: { hash: string; height: string }[] = [];
   await page.exposeFunction("__ghBroadcast", async (paramsJson: string) => {
     calls++;
     try {
       const res = await callAs(who, JSON.parse(paramsJson));
+      txs.push(res);
       return { code: 0, status: "success", type: "TRANSACTION_SUCCESS", message: "", data: res };
     } catch (e) {
       return {
@@ -50,11 +54,16 @@ export async function injectAdena(
             sequence: "0",
           }),
         DoContract: async (params: unknown) => {
-          const w = window as unknown as { __ghRejectOnce?: boolean; __ghBroadcast: (s: string) => Promise<unknown> };
+          const w = window as unknown as {
+            __ghRejectOnce?: boolean;
+            __ghDelayMs?: number;
+            __ghBroadcast: (s: string) => Promise<unknown>;
+          };
           if (w.__ghRejectOnce) {
             w.__ghRejectOnce = false;
             return fail(4000, "TRANSACTION_REJECTED", "the user rejected the transaction");
           }
+          if (w.__ghDelayMs) await new Promise((r) => setTimeout(r, w.__ghDelayMs));
           return await w.__ghBroadcast(JSON.stringify(params));
         },
         SwitchNetwork: (id: string) => {
@@ -68,7 +77,7 @@ export async function injectAdena(
         },
       };
     },
-    { address: await addressOf(who), chainId: opts.chainId ?? "dev" },
+    { address: await addressOf(who), chainId: opts.chainId ?? CHAIN_ID },
   );
-  return { broadcasts: () => calls };
+  return { broadcasts: () => calls, txs: () => txs };
 }

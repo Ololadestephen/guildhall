@@ -9,17 +9,18 @@ import { wordlist } from "@scure/bip39/wordlists/english";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 
-export const RPC = "http://127.0.0.1:26657";
-export const REALM = "gno.land/r/nym-ololade001/guildhall/v1";
-export const CHAIN_ID = "dev";
+// Env overrides let playwright.live.config.ts point the same helpers at Onyx.
+export const RPC = process.env.E2E_RPC ?? "http://127.0.0.1:26657";
+export const REALM = process.env.E2E_REALM ?? "gno.land/r/nym-ololade001/guildhall/v1";
+export const CHAIN_ID = process.env.E2E_CHAIN_ID ?? "dev";
 
 // gnodev's default deployer (contribs/gnodev → integration.DefaultAccount_*).
 const TEST1_MNEMONIC =
   "source bonus chronic canvas draft south burst lottery vacant surface solve popular case indicate oppose farm nothing bullet exhibit title speed wink action roast";
 
-const E2E_DIR = fileURLToPath(new URL("../../notes/e2e/", import.meta.url));
+const E2E_DIR = process.env.E2E_KEY_DIR ?? fileURLToPath(new URL("../../notes/e2e/", import.meta.url));
 
-export type Identity = "poster" | "workerA" | "workerB";
+export type Identity = "poster" | "workerA" | "workerB" | "uiPoster" | "uiWorker";
 
 // Persisted per-clone so a rerun reuses the same funded accounts. Missing
 // files are generated; only the derived addresses are ever printed (see
@@ -36,10 +37,23 @@ function loadOrCreateMnemonic(name: string): string {
   }
 }
 
+// Live Onyx keys are pre-funded throwaways (notes/e2e-live/): never generate a
+// replacement — a missing file is an error, not a new unfunded key.
+function loadMnemonic(name: string): string {
+  const path = E2E_DIR + name + ".mnemonic";
+  try {
+    return readFileSync(path, "utf8").trim();
+  } catch {
+    throw new Error(`missing mnemonic file ${path}`);
+  }
+}
+
 const MNEMONICS: Record<Identity, () => string> = {
   poster: () => TEST1_MNEMONIC,
   workerA: () => loadOrCreateMnemonic("workerA"),
   workerB: () => loadOrCreateMnemonic("workerB"),
+  uiPoster: () => loadMnemonic("uiPoster"),
+  uiWorker: () => loadMnemonic("uiWorker"),
 };
 
 // Same gas the CLI uses: 50M wanted, 1 GNOT flat fee.
