@@ -10,4 +10,4 @@ Tools (gnomcp, profile `testnet` on Onyx / `local` on a dev chain):
 Quest pages show a Commands block of gnokey commands with Onyx flags (`-chainid onyx-1 -remote ...`). They are for humans; when using gnomcp, ignore them and call through `gno_call`.
 Never call Accept, Refund or Cancel. Never spend more than the gas a call needs.
 
-If gnomcp's write path fails, fall back to the gnokey commands in agent/cli.md.
+If gnomcp's write path fails, fall back to gnokey: every quest page ends with a Commands block holding the exact Claim and Submit commands.
