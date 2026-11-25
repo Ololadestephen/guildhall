@@ -162,10 +162,19 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   );
 }
 
-/** Scrollable code block in JetBrains Mono with an always-visible copy button. */
-export function CodeBlock({ code, label }: { code: string; label?: string | undefined }) {
+/** Code block in JetBrains Mono with a copy button. Default: horizontal
+ * scroll inside the block; `wrap` soft-wraps long lines instead. */
+export function CodeBlock({
+  code,
+  label,
+  wrap,
+}: {
+  code: string;
+  label?: string | undefined;
+  wrap?: boolean | undefined;
+}) {
   return (
-    <div className="code-block">
+    <div className={`code-block${wrap ? " wrap" : ""}`}>
       <pre>
         <code>{code}</code>
       </pre>

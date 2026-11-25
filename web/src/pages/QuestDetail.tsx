@@ -115,7 +115,7 @@ function AgentCard({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: 
       {workable ? (
         <>
           <p>Give your agent this prompt, or wire the calls yourself:</p>
-          <CodeBlock code={questAgentPrompt(quest.id)} label="Copy prompt" />
+          <CodeBlock code={questAgentPrompt(quest.id)} label="Copy prompt" wrap />
           <div className="agent-calls mono">
             <code>{gnoCallSnippet("Claim", [String(quest.id)])}</code>
             <code>{gnoCallSnippet("Submit", [String(quest.id), "<proof url>", "<note>"])}</code>

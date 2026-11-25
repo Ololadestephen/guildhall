@@ -108,7 +108,7 @@ export function Agents() {
               Give this to your agent verbatim. It knows the board address, the
               tool names and the rules of the realm.
             </p>
-            <CodeBlock code={AGENT_PAGE_PROMPT} label="Copy prompt" />
+            <CodeBlock code={AGENT_PAGE_PROMPT} label="Copy prompt" wrap />
           </section>
           <section id="workflow">
             <div className="eyebrow">SIX STEPS PER QUEST</div>

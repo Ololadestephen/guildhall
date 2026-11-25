@@ -129,3 +129,13 @@ html{background:var(--paper)}body{font-size:14px;line-height:1.7}h1,h2,h3,h4{fon
 .agent-card .text-link{display:inline-flex;margin:4px 16px 16px;font-size:10px}
 .agent-calls{display:flex;flex-direction:column;gap:8px;margin:4px 16px 12px;overflow-x:auto}
 .agent-calls code{display:block;background:#F2EFE8;border:1px solid var(--line);border-radius:5px;padding:8px 10px;font-size:9px;white-space:nowrap}
+
+/* Grid/flex children must be allowed to shrink below their content width —
+ * long code lines otherwise push the whole page wider than the viewport. */
+.about-layout>*,.quest-layout>*{min-width:0}
+.code-block{min-width:0}
+.code-block.wrap pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.agent-tools{overflow-x:auto}
+.agent-tools table{min-width:560px}
+.agent-card,.agent-calls{min-width:0}
+.about-content a{overflow-wrap:anywhere}
