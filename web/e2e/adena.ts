@@ -16,7 +16,7 @@ export interface FakeAdena {
 export async function injectAdena(
   page: Page,
   who: Identity,
-  opts: { chainId?: string } = {},
+  opts: { chainId?: string; delayMs?: number } = {},
 ): Promise<FakeAdena> {
   let calls = 0;
   const txs: { hash: string; height: string }[] = [];
@@ -36,14 +36,15 @@ export async function injectAdena(
     }
   });
   await page.addInitScript(
-    ({ address, chainId }: { address: string; chainId: string }) => {
+    ({ address, chainId, delayMs }: { address: string; chainId: string; delayMs: number }) => {
       let cid = chainId;
       const listeners: Record<string, ((v: string) => void)[]> = {};
       const ok = (type: string, data: Record<string, unknown> = {}) =>
         Promise.resolve({ code: 0, status: "success", type, message: "", data });
       const fail = (code: number, type: string, message: string) =>
         Promise.resolve({ code, status: "failure", type, message });
-      (window as unknown as { adena: unknown }).adena = {
+      const install = () => {
+        (window as unknown as { adena: unknown }).adena = {
         AddEstablish: () => ok("ADD_ESTABLISH"),
         GetAccount: () =>
           ok("GET_ACCOUNT", {
@@ -76,8 +77,16 @@ export async function injectAdena(
           (listeners[ev] ??= []).push(cb);
         },
       };
+      };
+      // delayMs > 0 mimics the real extension injecting after page scripts run.
+      if (delayMs > 0) setTimeout(install, delayMs);
+      else install();
     },
-    { address: await addressOf(who), chainId: opts.chainId ?? CHAIN_ID },
+    {
+      address: await addressOf(who),
+      chainId: opts.chainId ?? CHAIN_ID,
+      delayMs: opts.delayMs ?? 0,
+    },
   );
   return { broadcasts: () => calls, txs: () => txs };
 }

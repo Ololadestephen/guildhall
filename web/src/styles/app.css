@@ -82,3 +82,5 @@ html{background:var(--paper)}body{font-size:14px;line-height:1.7}h1,h2,h3,h4{fon
 .tx-chip .quiet-button{color:inherit;padding:2px}
 .tx-chip .dot{width:6px;height:6px;background:var(--brass);border-radius:50%;animation:pulse 1.1s ease-in-out infinite}
 @media(max-width:760px){.tx-bar{right:12px;left:12px;bottom:12px}}
+.provider-text{flex:1;min-width:0}
+.provider-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}

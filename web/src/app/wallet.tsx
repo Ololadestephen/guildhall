@@ -66,8 +66,30 @@ export function useWallet(): Wallet {
 }
 
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const provider = useMemo<Signer | null>(() => (adenaAvailable() ? adenaProvider() : null), []);
+  const [provider, setProvider] = useState<Signer | null>(() => (adenaAvailable() ? adenaProvider() : null));
   const [status, setStatus] = useState<WalletStatus>(provider ? "disconnected" : "absent");
+
+  // Adena injects window.adena after the page starts, so a single check at
+  // mount can miss it. Shared by the poll below, connect() and the dialog's
+  // "Check again" — returns the provider when found, null otherwise.
+  const detectAdena = useCallback((): Signer | null => {
+    if (!adenaAvailable()) return null;
+    const p = adenaProvider();
+    setProvider(p);
+    setStatus((s) => (s === "absent" ? "disconnected" : s));
+    return p;
+  }, []);
+
+  useEffect(() => {
+    if (provider) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (detectAdena() || ++tries >= 30) {
+        clearInterval(timer);
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [provider, detectAdena]);
   const [address, setAddress] = useState<string | null>(null);
   const [chainId, setChainId] = useState<string | null>(null);
   const [balance, setBalance] = useState<bigint | null>(null);
@@ -88,9 +110,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applyAccount = useCallback(
-    async (): Promise<void> => {
-      if (!provider) return;
-      const acct = await provider.getAccount();
+    async (pv: Signer | null = provider): Promise<void> => {
+      if (!pv) return;
+      const acct = await pv.getAccount();
       setAddress(acct.address);
       setChainId(acct.chainId);
       setStatus(acct.chainId === CHAIN_ID ? "connected" : "wrong-chain");
@@ -122,22 +144,24 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [provider, applyAccount]);
 
   const connect = useCallback(() => {
-    if (!provider) {
+    // Late injection: re-check at the moment of intent, not only at mount.
+    const p = provider ?? detectAdena();
+    if (!p) {
       setDialogOpen(true);
       return;
     }
     setStatus("connecting");
     setNotice(null);
-    provider
+    p
       .establish("Guildhall")
       .then(async () => {
-        await applyAccount();
+        await applyAccount(p);
       })
       .catch((e: unknown) => {
         setStatus(e instanceof WalletError && /REJECTED$/.test(e.type) ? "denied" : "disconnected");
         if (e instanceof WalletError && !/REJECTED$/.test(e.type)) setNotice(e.message);
       });
-  }, [provider, applyAccount]);
+  }, [provider, detectAdena, applyAccount]);
 
   const switchChain = useCallback(async () => {
     if (!provider) return;
@@ -183,7 +207,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   return (
     <WalletCtx.Provider value={value}>
       {children}
-      {dialogOpen ? <WalletDialog onClose={() => setDialogOpen(false)} /> : null}
+      {dialogOpen ? (
+        <WalletDialog
+          detected={provider !== null}
+          onConnect={() => {
+            connect();
+            setDialogOpen(false);
+          }}
+          onCheckAgain={detectAdena}
+          onClose={() => setDialogOpen(false)}
+        />
+      ) : null}
       {notice ? (
         <div className="banner" role="alert" style={{ margin: "12px auto", maxWidth: 1200 }}>
           <p>{notice}</p>
@@ -193,7 +227,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function WalletDialog({ onClose }: { onClose: () => void }) {
+function WalletDialog({
+  detected,
+  onConnect,
+  onCheckAgain,
+  onClose,
+}: {
+  detected: boolean;
+  onConnect: () => void;
+  onCheckAgain: () => void;
+  onClose: () => void;
+}) {
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <div
@@ -210,16 +254,33 @@ function WalletDialog({ onClose }: { onClose: () => void }) {
           post, claim, submit, review or claim a payout.
         </p>
         <div className="provider">
-          <strong>Adena</strong>
-          <small>The Gno.land wallet extension.</small>
-          <a
-            className="btn secondary small"
-            href="https://www.adena.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Get Adena
-          </a>
+          <div className="provider-text">
+            <strong>Adena</strong>
+            <small>
+              {detected
+                ? "The Gno.land wallet extension."
+                : "Adena isn’t detected in this browser. Install it, then reload this page."}
+            </small>
+          </div>
+          {detected ? (
+            <button type="button" className="btn small" onClick={onConnect}>
+              Connect Adena
+            </button>
+          ) : (
+            <span className="provider-actions">
+              <a
+                className="btn secondary small"
+                href="https://www.adena.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Get Adena
+              </a>
+              <button type="button" className="quiet-button" onClick={onCheckAgain}>
+                Check again
+              </button>
+            </span>
+          )}
         </div>
         <div className="actions" style={{ marginTop: 18 }}>
           <button type="button" className="btn secondary full" onClick={onClose}>

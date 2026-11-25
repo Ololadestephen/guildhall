@@ -350,3 +350,40 @@ test("(h) poster cancels an open quest → Cancelled, reward returned", async ({
   expect(after - before).toBeGreaterThanOrEqual(1_000_000n - FEE);
   expect(after - before).toBeLessThanOrEqual(1_000_000n);
 });
+
+test("(i) Adena injected late → connect dialog offers Connect, not install", async ({ page }) => {
+  const h = await chainHeight();
+  const id = await seedQuest("poster", {
+    title: "E2E late wallet",
+    spec: "Quest for the late-injection wallet test. Nothing to do here.",
+    lease: 600,
+    review: 1200,
+    deadline: h + 20000,
+    rewardUgnot: 1_000_000,
+  });
+
+  // The real extension lands after page scripts; the app must keep looking.
+  await injectAdena(page, "poster", { delayMs: 1500 });
+  await page.goto(`/quests/${id}`);
+  await page.getByRole("button", { name: "Connect to claim" }).click();
+  const modal = page.locator(".modal");
+  await expect(modal.getByRole("heading", { name: "Connect a wallet" })).toBeVisible();
+  // Before the fix the dialog stayed on "Get Adena" forever: provider was
+  // checked once at mount. Now the poll flips it once adena lands.
+  await expect(modal.getByRole("button", { name: "Connect Adena" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(modal.getByRole("link", { name: "Get Adena" })).toHaveCount(0);
+  await modal.getByRole("button", { name: "Connect Adena" }).click();
+  await expect(page.locator(".wallet-btn").first()).toContainText("g1", { timeout: 15_000 });
+});
+
+test("route change opens the new page at the top", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".notice").first()).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.locator("footer").getByRole("link", { name: "About" }).first().click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});

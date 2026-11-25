@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { ChainTimeProvider } from "./app/chainTime";
 import { ToastProvider } from "./app/toast";
 import { WalletProvider } from "./app/wallet";
@@ -11,9 +12,23 @@ import { WorkerLedger } from "./pages/WorkerLedger";
 import { Me } from "./pages/Me";
 import { About } from "./pages/About";
 
+// New page opens at the top. Pathname-only dependency: query changes (board
+// filters) and in-page #hash anchors keep their position, and POP navigation
+// (back/forward) defers to the browser's scroll restoration. Instant scroll —
+// no animation, so reduced motion needs no special case.
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const navType = useNavigationType();
+  useEffect(() => {
+    if (navType !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navType]);
+  return null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <ChainTimeProvider>
         <ToastProvider>
           <WalletProvider>
