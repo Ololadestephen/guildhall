@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchRealmTxs, gnoscanTxUrl, questIdFor } from "../indexer";
+import { fetchRealmTxs, gnoscanTxUrl, payoutTxFor, questIdFor, txAtHeight } from "../indexer";
 import indexerFixture from "../__fixtures__/indexer-txs.json";
 import { CHAIN_ID, REALM_PATH } from "../config";
+import type { RealmTx } from "../types";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -71,5 +72,72 @@ describe("gnoscanTxUrl", () => {
     expect(url).toContain("transactions/details?txhash=");
     expect(url).toContain(encodeURIComponent("w+FZNjATyHhs8FM/ECy1r+tAFGUoe8iGeTyVnAk9Pxw="));
     expect(url).toContain(`chainId=${CHAIN_ID}`);
+  });
+});
+
+describe("history event -> tx mapping (live q/9 Onyx data)", () => {
+  // Real q/9 on Onyx: Post 1402693, Claim 1402698, Submit 1402703,
+  // ClaimPayout 1402810. Action names come from p/guild appendEvent and
+  // differ from func names (auto-accepted <- ClaimPayout), so events are
+  // matched to txs by block height within the quest's tx list.
+  const realmTx = (over: Partial<RealmTx>): RealmTx => ({
+    hash: "",
+    height: 0,
+    success: true,
+    func: "",
+    args: [],
+    caller: "",
+    send: "",
+    questId: 9,
+    events: [],
+    ...over,
+  });
+  const q9Txs: RealmTx[] = [
+    realmTx({ hash: "fesxiEGsp+MFODnsW4ComELSvjY2zhLBTtkWmBF+GDE=", height: 1402693, func: "Post" }),
+    realmTx({ hash: "y7XMVEfGdzMJ4QgAP0Ti+pu1Qg78fMwXeHPrSOgYtms=", height: 1402698, func: "Claim" }),
+    realmTx({ hash: "yW0+1J88LW80iViaxTr/Xt9TbTMZ4S4gCgYppBlj824=", height: 1402703, func: "Submit" }),
+    realmTx({ hash: "dBsb3hq14VYR4Tsbayc1BbrSuLHUi5+FO0EcLnFiodU=", height: 1402810, func: "ClaimPayout" }),
+    // tx from another quest sharing the realm — filtered out upstream
+    realmTx({ hash: "JOuO1DDM/QcjzIjdJv7n86kd5u3zZcUaammi40nD7vU=", height: 1402676, func: "Accept", questId: 8 }),
+  ];
+  const q9History = [
+    { action: "posted", height: 1402693n, actor: "", detail: "" },
+    { action: "claimed", height: 1402698n, actor: "", detail: "" },
+    { action: "submitted", height: 1402703n, actor: "", detail: "" },
+    { action: "auto-accepted", height: 1402810n, actor: "", detail: "" },
+  ];
+
+  it("maps every history event to its tx by height", () => {
+    const questTxs = q9Txs.filter((t) => t.questId === 9);
+    const found = q9History.map((e) => txAtHeight(questTxs, e.height));
+    expect(found.map((t) => t?.func)).toEqual(["Post", "Claim", "Submit", "ClaimPayout"]);
+    expect(found[3]?.hash).toBe("dBsb3hq14VYR4Tsbayc1BbrSuLHUi5+FO0EcLnFiodU=");
+  });
+
+  it("payoutTxFor resolves auto-accepted to the ClaimPayout tx", () => {
+    const questTxs = q9Txs.filter((t) => t.questId === 9);
+    const tx = payoutTxFor({ history: q9History }, questTxs);
+    expect(tx?.func).toBe("ClaimPayout");
+    expect(tx?.hash).toBe("dBsb3hq14VYR4Tsbayc1BbrSuLHUi5+FO0EcLnFiodU=");
+  });
+
+  it("payoutTxFor resolves accepted to the Accept tx", () => {
+    const history = [
+      { action: "posted", height: 1401710n, actor: "", detail: "" },
+      { action: "accepted", height: 1402676n, actor: "", detail: "" },
+    ];
+    const q8Tx = realmTx({
+      hash: "JOuO1DDM/QcjzIjdJv7n86kd5u3zZcUaammi40nD7vU=",
+      height: 1402676,
+      func: "Accept",
+      questId: 8,
+    });
+    expect(payoutTxFor({ history }, [q8Tx])?.func).toBe("Accept");
+  });
+
+  it("returns undefined while the indexer lags (tx not indexed yet)", () => {
+    const staleTxs = q9Txs.filter((t) => t.questId === 9 && t.height < 1402810);
+    expect(payoutTxFor({ history: q9History }, staleTxs)).toBeUndefined();
+    expect(txAtHeight(staleTxs, 1402810n)).toBeUndefined();
   });
 });

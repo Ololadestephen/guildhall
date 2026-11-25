@@ -10,7 +10,13 @@ import { useWallet } from "../app/wallet";
 import { useToast } from "../app/toast";
 import { fetchQuest } from "../chain/store";
 import { isQuestIdParam } from "../chain/queries";
-import { fetchRealmTxs, gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
+import {
+  fetchRealmTxs,
+  gnoscanRealmUrl,
+  gnoscanTxUrl,
+  payoutTxFor,
+  txAtHeight,
+} from "../chain/indexer";
 import {
   ContractStatus,
   MaxNote,
@@ -66,7 +72,7 @@ function journeyIndex(st: ContractStatus): number {
     case ContractStatus.Submitted:
       return 2;
     case ContractStatus.Paid:
-      return 3;
+      return JOURNEY.length; // every step done — Paid is the terminal state
     default:
       return 0;
   }
@@ -274,7 +280,11 @@ export function QuestDetail() {
     () => fetchQuest(valid ? id : -1),
     8000,
   );
-  const { state: txState } = useChainQuery<RealmTx[]>("txs", fetchRealmTxs, 30000);
+  const { state: txState, refresh: refreshTxs } = useChainQuery<RealmTx[]>(
+    "txs",
+    fetchRealmTxs,
+    30000,
+  );
 
   const questTxs = useMemo(() => {
     if (txState.kind !== "ok") return [];
@@ -282,6 +292,11 @@ export function QuestDetail() {
   }, [txState, id]);
 
   const quest = state.kind === "ok" ? state.data : null;
+  const payoutTx = useMemo(
+    () => (quest ? payoutTxFor(quest, questTxs) : undefined),
+    [quest, questTxs],
+  );
+
   const st = quest ? statusAt(quest, h) : null;
   const me = wallet.address ?? "";
 
@@ -420,6 +435,11 @@ export function QuestDetail() {
     const kind = pendingKind.current;
     refresh();
     void wallet.refreshBalance();
+    // The indexer trails the RPC by a few seconds: refresh now and retry so
+    // the just-confirmed tx gets its "view tx" link without a 30 s wait.
+    refreshTxs();
+    window.setTimeout(refreshTxs, 4000);
+    window.setTimeout(refreshTxs, 12000);
     if (kind === "accept" || kind === "payout") {
       setJustPaid(true);
       toast("Paid — the reward was released to the worker.");
@@ -435,7 +455,7 @@ export function QuestDetail() {
     } else if (kind) {
       toast("Done — the board has been refreshed.");
     }
-  }, [refresh, wallet, toast]);
+  }, [refresh, refreshTxs, wallet, toast]);
 
   if (!valid) {
     return (
@@ -623,7 +643,7 @@ export function QuestDetail() {
               <section className="activity">
                 <div className="eyebrow">QUEST ACTIVITY</div>
                 {[...quest.history].reverse().map((e, i) => {
-                  const tx = questTxs.find((t) => t.height === Number(e.height));
+                  const tx = txAtHeight(questTxs, e.height);
                   return (
                     <div className="activity-row" key={i}>
                       <span className="activity-dot" />
@@ -695,9 +715,20 @@ export function QuestDetail() {
               </p>
               {st === ContractStatus.Paid ? (
                 <div style={{ textAlign: "center", marginTop: 19 }}>
-                  <a className="text-link" href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-                    Open realm on Gnoscan <Icon name="external" />
-                  </a>
+                  {payoutTx ? (
+                    <a
+                      className="text-link"
+                      href={gnoscanTxUrl(payoutTx.hash)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View payout transaction <Icon name="external" />
+                    </a>
+                  ) : (
+                    <a className="text-link" href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
+                      Open realm on Gnoscan <Icon name="external" />
+                    </a>
+                  )}
                 </div>
               ) : null}
             </aside>

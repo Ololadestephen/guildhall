@@ -128,6 +128,34 @@ export function questIdFor(
   return null;
 }
 
+/**
+ * A history event is appended inside the tx that caused it, so event height ==
+ * tx block_height. `txs` should already be scoped to the quest.
+ */
+export function txAtHeight(
+  txs: RealmTx[],
+  height: bigint | number,
+): RealmTx | undefined {
+  const h = Number(height);
+  return txs.find((t) => t.height === h);
+}
+
+// History action -> realm func that wrote it: accepted <- Accept,
+// auto-accepted <- ClaimPayout (guild.gno appendEvent sites).
+/**
+ * The tx that paid the quest, found via the last "accepted"/"auto-accepted"
+ * history event. Undefined while the indexer lags or the event is absent.
+ */
+export function payoutTxFor(
+  quest: { history: { action: string; height: bigint }[] },
+  txs: RealmTx[],
+): RealmTx | undefined {
+  const ev = [...quest.history]
+    .reverse()
+    .find((e) => e.action === "accepted" || e.action === "auto-accepted");
+  return ev ? txAtHeight(txs, ev.height) : undefined;
+}
+
 /** Verified Onyx gnoscan URLs (chainId param selects the Onyx backend). */
 export function gnoscanTxUrl(hashBase64: string): string {
   return `https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hashBase64)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
