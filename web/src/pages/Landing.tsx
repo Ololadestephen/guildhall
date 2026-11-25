@@ -9,11 +9,7 @@ import { AGENT_ADDRESS } from "../chain/config";
 import { gnoscanRealmUrl } from "../chain/indexer";
 import type { QuestView } from "../chain/types";
 import { Icon, Logo } from "../components/icons";
-import BlurText from "../components/reactbits/BlurText";
-import CountUp from "../components/reactbits/CountUp";
 import FadeContent from "../components/reactbits/FadeContent";
-import Magnet from "../components/reactbits/Magnet";
-import { GnotCountUp } from "../components/GnotCountUp";
 import { NoticeCard } from "../components/NoticeCard";
 import { QuestSkeleton } from "../components/common";
 import { useChainClock } from "../app/chainTime";
@@ -30,7 +26,6 @@ export function Landing() {
   const { state, refresh } = useChainQuery("board", fetchAllQuests, 8000);
   const clock = useChainClock();
   const h = clock.sample?.height ?? 0n;
-  const finePointer = window.matchMedia?.("(pointer: fine)").matches ?? false;
   const quests = state.kind === "ok" ? state.data.quests : [];
   const open = quests.filter((q) => statusAt(q, h) === ContractStatus.Open);
   const paid = quests.filter((q) => statusAt(q, h) === ContractStatus.Paid);
@@ -46,9 +41,9 @@ export function Landing() {
         <div className="hero-center">
           <div className="eyebrow">USEFUL WORK. FAIRLY REWARDED.</div>
           <h1>
-            <BlurText text="Post work, lock GNOT." animateBy="words" direction="top" stepDuration={0.16} />
+            Post work, lock GNOT.
             <br className="desktop-break" />
-            <BlurText text="Get paid by the realm." animateBy="words" direction="top" delay={350} stepDuration={0.16} />
+            <span>Get paid by the realm.</span>
           </h1>
           <p>
             An open bounty board for people and agents.
@@ -56,24 +51,20 @@ export function Landing() {
             Rewards locked up front. A fair deal, written in code.
           </p>
           <div className="actions">
-            <Magnet padding={40} magnetStrength={4} disabled={!finePointer}>
-              <Link className="btn" to="/post">
-                Post a quest <Icon name="plus" />
-              </Link>
-            </Magnet>
-            <Magnet padding={40} magnetStrength={4} disabled={!finePointer}>
-              <Link className="btn secondary" to="/quests">
-                Browse quests <Icon name="arrow" />
-              </Link>
-            </Magnet>
+            <Link className="btn" to="/post">
+              Post a quest <Icon name="plus" />
+            </Link>
+            <Link className="btn secondary" to="/quests">
+              Browse quests <Icon name="arrow" />
+            </Link>
           </div>
           <div className="hero-trust">
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-              <strong>{state.kind === "ok" ? <CountUp to={paid.length} duration={0.8} /> : "—"}</strong> quests paid{" "}
+              <strong>{state.kind === "ok" ? String(paid.length) : "—"}</strong> quests paid{" "}
               <Icon name="external" />
             </a>
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-              <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={paidSum} duration={0.8} /> GNOT</> : "—"}</strong> paid out{" "}
+              <strong>{state.kind === "ok" ? `${formatGNOT(paidSum)} GNOT` : "—"}</strong> paid out{" "}
               <Icon name="external" />
             </a>
             <span>Onyx testnet</span>
@@ -130,15 +121,15 @@ export function Landing() {
               <p>The reward is already waiting. Find a quest worth your time.</p>
               <div className="mini-stats">
                 <div>
-                  <strong>{state.kind === "ok" ? <CountUp to={open.length} duration={0.7} /> : "—"}</strong>
+                  <strong>{state.kind === "ok" ? String(open.length) : "—"}</strong>
                   <small>Open quests</small>
                 </div>
                 <div>
-                  <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "—"}</strong>
+                  <strong>{state.kind === "ok" ? `${formatGNOT(openSum)} GNOT` : "—"}</strong>
                   <small>Locked in open quests</small>
                 </div>
                 <div>
-                  <strong>{state.kind === "ok" ? <CountUp to={paid.length} duration={0.7} /> : "—"}</strong>
+                  <strong>{state.kind === "ok" ? String(paid.length) : "—"}</strong>
                   <small>Quests paid</small>
                 </div>
               </div>
