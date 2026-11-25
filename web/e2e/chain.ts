@@ -2,8 +2,10 @@
 // broadcast for the injected window.adena, plus small RPC read helpers.
 // Test mnemonics live in notes/e2e/ (gitignored) — never logged.
 
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { generateMnemonic } from "@scure/bip39";
+import { wordlist } from "@scure/bip39/wordlists/english";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 
@@ -19,10 +21,25 @@ const E2E_DIR = fileURLToPath(new URL("../../notes/e2e/", import.meta.url));
 
 export type Identity = "poster" | "workerA" | "workerB";
 
-const MNEMONICS: Record<Identity, string> = {
-  poster: TEST1_MNEMONIC,
-  workerA: readFileSync(E2E_DIR + "workerA.mnemonic", "utf8").trim(),
-  workerB: readFileSync(E2E_DIR + "workerB.mnemonic", "utf8").trim(),
+// Persisted per-clone so a rerun reuses the same funded accounts. Missing
+// files are generated; only the derived addresses are ever printed (see
+// `npm run e2e:keys` — those go into gnodev's -add-account flags).
+function loadOrCreateMnemonic(name: string): string {
+  const path = E2E_DIR + name + ".mnemonic";
+  try {
+    return readFileSync(path, "utf8").trim();
+  } catch {
+    mkdirSync(E2E_DIR, { recursive: true });
+    const mnemonic = generateMnemonic(wordlist, 256);
+    writeFileSync(path, mnemonic + "\n", { mode: 0o600 });
+    return mnemonic;
+  }
+}
+
+const MNEMONICS: Record<Identity, () => string> = {
+  poster: () => TEST1_MNEMONIC,
+  workerA: () => loadOrCreateMnemonic("workerA"),
+  workerB: () => loadOrCreateMnemonic("workerB"),
 };
 
 // Same gas the CLI uses: 50M wanted, 1 GNOT flat fee.
@@ -39,7 +56,7 @@ export function walletFor(id: Identity): Promise<GnoWallet> {
   let p = wallets.get(id);
   if (!p) {
     p = (async () => {
-      const w = await GnoWallet.fromMnemonic(MNEMONICS[id]);
+      const w = await GnoWallet.fromMnemonic(MNEMONICS[id]());
       w.connect(await getProvider());
       return w;
     })();
