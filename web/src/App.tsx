@@ -14,6 +14,7 @@ const PostQuest = lazy(() => import("./pages/PostQuest").then((m) => ({ default:
 const WorkerLedger = lazy(() => import("./pages/WorkerLedger").then((m) => ({ default: m.WorkerLedger })));
 const Me = lazy(() => import("./pages/Me").then((m) => ({ default: m.Me })));
 const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
+const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
 
 // New page opens at the top. Pathname-only dependency: query changes (board
 // filters) and in-page #hash anchors keep their position, and POP navigation
@@ -44,6 +45,7 @@ export default function App() {
                   <Route path="/post" element={<PostQuest />} />
                   <Route path="/workers/:address" element={<WorkerLedger />} />
                   <Route path="/me" element={<Me />} />
+                  <Route path="/agents" element={<Agents />} />
                   <Route path="/about" element={<About />} />
                   <Route path="*" element={<Landing />} />
                 </Routes>

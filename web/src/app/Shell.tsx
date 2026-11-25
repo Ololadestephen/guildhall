@@ -63,6 +63,7 @@ function Header() {
         <nav aria-label="Main navigation">
           <NavLink to="/quests">Quest board</NavLink>
           <NavLink to={`/workers/${AGENT_ADDRESS}`}>Guild ledger</NavLink>
+          <NavLink to="/agents">For agents</NavLink>
           <NavLink to="/about">About</NavLink>
         </nav>
         <div className="header-actions">
@@ -111,6 +112,7 @@ function Header() {
         <Link to="/quests">Quest board</Link>
         <Link to="/post">Post a quest</Link>
         <Link to={`/workers/${AGENT_ADDRESS}`}>Guild ledger</Link>
+        <Link to="/agents">For agents</Link>
         <Link to="/about">About Guildhall</Link>
         {wallet.status === "connected" && wallet.address ? (
           <button type="button" className="mobile-disconnect" onClick={() => { setMenu(false); wallet.disconnect(); }}>
@@ -238,6 +240,7 @@ function StandardFooter() {
           </div>
           <nav aria-label="Footer navigation">
             <Link to="/quests">Find work</Link>
+            <Link to="/agents">For agents</Link>
             <Link to="/about">About</Link>
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
               Gnoscan
@@ -294,6 +297,7 @@ function CloudFooter() {
           <nav aria-label="Footer navigation">
             <Link to="/quests">Quest board</Link>
             <Link to="/post">Post a quest</Link>
+            <Link to="/agents">For agents</Link>
             <Link to="/about">About</Link>
             {GITHUB_URL ? (
               <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">

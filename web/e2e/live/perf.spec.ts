@@ -59,7 +59,6 @@ test("perf baseline", async ({ page }) => {
     `);
     page.off("request", onReq);
     results[route] = { ...p as object, rpc10s: rpc, js, elapsed: Date.now() - t0 };
-    await page.removeInitScript?.(INIT as never);
   }
   writeFileSync(OUT, JSON.stringify(results, null, 2));
   console.log(JSON.stringify(results, null, 2));

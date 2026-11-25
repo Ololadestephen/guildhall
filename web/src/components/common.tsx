@@ -3,6 +3,7 @@
 import { Link } from "react-router-dom";
 import { ContractStatus } from "../chain/rules";
 import { AGENT_ADDRESS } from "../chain/config";
+import { useToast } from "../app/toast";
 import { Icon } from "./icons";
 
 export function statusLabel(s: ContractStatus): string {
@@ -135,5 +136,40 @@ export function WorkerLink({ address, children }: { address: string; children?: 
     <Link className="mono" to={`/workers/${address}`}>
       {children ?? addrLabel(address)} <Icon name="arrow" />
     </Link>
+  );
+}
+
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string | undefined }) {
+  const { toast } = useToast();
+  return (
+    <button
+      type="button"
+      className="btn small secondary copy-btn"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          toast("Copied.", { kind: "success" });
+        } catch {
+          toast("Couldn’t copy automatically.", {
+            hint: "Select the text and copy it manually.",
+            kind: "error",
+          });
+        }
+      }}
+    >
+      <Icon name="copy" /> {label}
+    </button>
+  );
+}
+
+/** Scrollable code block in JetBrains Mono with an always-visible copy button. */
+export function CodeBlock({ code, label }: { code: string; label?: string | undefined }) {
+  return (
+    <div className="code-block">
+      <pre>
+        <code>{code}</code>
+      </pre>
+      <CopyButton text={code} label={label} />
+    </div>
   );
 }
