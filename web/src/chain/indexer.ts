@@ -1,0 +1,142 @@
+// Onyx tx-indexer GraphQL client. The current schema's nested MsgCall filter
+// (getTransactions where.messages.value.MsgCall) validates but does not filter
+// on this deployment, so we use the still-served legacy `transactions(filter:)`
+// field — the same query gnomcp's gno_history issues (verified live 2026-11).
+
+import { CHAIN_ID, INDEXER_URL, REALM_PATH } from "./config";
+import { ChainError } from "./qeval";
+import type { RealmTx } from "./types";
+
+const TX_QUERY = `query T($filter: TransactionFilter!) {
+  transactions(filter: $filter) {
+    hash
+    block_height
+    success
+    messages {
+      typeUrl
+      value {
+        __typename
+        ... on MsgCall { caller send pkg_path func args }
+      }
+    }
+    response {
+      events {
+        __typename
+        ... on GnoEvent { type attrs { key value } }
+      }
+    }
+  }
+}`;
+
+interface GqlTx {
+  hash: string;
+  block_height: number;
+  success?: boolean;
+  messages: {
+    typeUrl: string;
+    value: {
+      __typename: string;
+      caller?: string;
+      send?: string;
+      pkg_path?: string;
+      func?: string;
+      args?: string[] | null;
+    };
+  }[];
+  response?: {
+    events?: {
+      __typename: string;
+      type?: string;
+      attrs?: { key: string; value: string }[] | null;
+    }[] | null;
+  } | null;
+}
+
+/** All successful MsgCall transactions that touched the realm, oldest first. */
+export async function fetchRealmTxs(): Promise<RealmTx[]> {
+  if (!INDEXER_URL) throw new ChainError("no indexer configured", "network");
+  const filter = {
+    success: true,
+    message: [
+      { route: "vm", vm_param: { exec: { pkg_path: REALM_PATH } } },
+    ],
+  };
+  let res: Response;
+  try {
+    res = await fetch(INDEXER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: TX_QUERY, variables: { filter } }),
+    });
+  } catch (e) {
+    throw new ChainError(`indexer unreachable: ${(e as Error).message}`, "network");
+  }
+  if (!res.ok) throw new ChainError(`indexer HTTP ${res.status}`, "network");
+  const body = (await res.json()) as {
+    data?: { transactions?: GqlTx[] };
+    errors?: { message?: string }[];
+  };
+  if (body.errors?.length) {
+    throw new ChainError(
+      `indexer error: ${body.errors[0]?.message ?? "unknown"}`,
+      "network",
+    );
+  }
+  const txs = body.data?.transactions ?? [];
+  const out: RealmTx[] = [];
+  for (const t of txs) {
+    for (const m of t.messages) {
+      if (m.value?.__typename !== "MsgCall") continue;
+      if (m.value.pkg_path !== REALM_PATH) continue;
+      const events = (t.response?.events ?? [])
+        .filter((e) => e.__typename === "GnoEvent" && e.type)
+        .map((e) => ({
+          type: String(e.type),
+          attrs: Object.fromEntries(
+            (e.attrs ?? []).map((a) => [a.key, a.value]),
+          ),
+        }));
+      const evtId = events[0]?.attrs.id;
+      out.push({
+        hash: t.hash,
+        height: t.block_height,
+        success: t.success !== false,
+        func: String(m.value.func ?? ""),
+        args: m.value.args ?? [],
+        caller: String(m.value.caller ?? ""),
+        send: String(m.value.send ?? ""),
+        questId: questIdFor(String(m.value.func ?? ""), m.value.args ?? [], evtId),
+        events,
+      });
+    }
+  }
+  return out.sort((a, b) => a.height - b.height);
+}
+
+// Map a realm call to its quest id. Every contract event carries an `id`
+// attribute; Post's QuestPosted id is authoritative for new quests. Other
+// calls take the id from args[0].
+export function questIdFor(
+  func: string,
+  args: string[],
+  eventId?: string,
+): number | null {
+  if (eventId !== undefined && /^\d+$/.test(eventId)) return Number(eventId);
+  if (func === "Post") return null; // new id only exists in the event
+  const a = args[0];
+  if (a !== undefined && /^\d+$/.test(a)) return Number(a);
+  return null;
+}
+
+/** Verified Onyx gnoscan URLs (chainId param selects the Onyx backend). */
+export function gnoscanTxUrl(hashBase64: string): string {
+  return `https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hashBase64)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
+}
+
+export function gnoscanRealmUrl(): string {
+  return `https://gnoscan.io/realms/details?path=${encodeURIComponent(REALM_PATH)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
+}
+
+export function gnoscanAccountUrl(address: string): string {
+  return `https://gnoscan.io/accounts/${encodeURIComponent(address)}?chainId=${encodeURIComponent(CHAIN_ID)}`;
+}
