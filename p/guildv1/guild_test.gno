@@ -346,6 +346,12 @@ func TestNewContest_Errors(t *testing.T) {
 			t.Fatalf("max %d: %v", m, err)
 		}
 	}
+	if _, err := NewContest(1, poster, "t", "", 2, 3, review, deadline, h0); err != ErrRewardTooSmall {
+		t.Fatalf("reward floor: %v", err)
+	}
+	if _, err := NewContest(1, poster, "t", "", 3, 3, review, deadline, h0); err != nil {
+		t.Fatalf("reward == maxEntries should pass: %v", err)
+	}
 	if _, err := NewContest(1, poster, "t", "", 5, 3, 99, deadline, h0); err != ErrInvalidReview {
 		t.Fatalf("review: %v", err)
 	}
@@ -514,6 +520,10 @@ func TestContestRefund(t *testing.T) {
 	urequire.NoError(t, err)
 	uassert.Equal(t, int64(5), amt)
 	uassert.Equal(t, "refunded", q.Phase(deadline))
+	// a settled contest reports ErrQuestClosed on award, not ErrWinnerChosen
+	if err := q.Award(poster, deadline, 0); err != ErrQuestClosed {
+		t.Fatalf("award on refunded: %v", err)
+	}
 }
 
 func TestContestCancel(t *testing.T) {

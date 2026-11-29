@@ -561,3 +561,152 @@ func TestRender_Smoke(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(cp, "## Entries"))
 	uassert.True(t, strings.Contains(cp, "-func Submit"))
 }
+
+// TestAward_PaidTotal guards the regression where Award counted the reward
+// in paidTotal twice (once inline, once via recordPayout).
+func TestAward_PaidTotal(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	reward := int64(5000000)
+	testing.IssueCoins(realmAddr(), ugnot(reward))
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(ugnot(reward))
+	id := PostContest(cross(cur), "c", "", 3, review, deadline)
+	testing.SetRealm(testing.NewUserRealm(w1))
+	Submit(cross(cur), id, "https://e", "")
+	testing.SetHeight(deadline)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	Award(cross(cur), id, 0)
+
+	uassert.Equal(t, reward, paidTotal)
+	s := TotalsJSON()
+	uassert.True(t, strings.Contains(s, `"paid":"5000000"`),
+		"TotalsJSON paid must equal the reward exactly once: "+s)
+	assertInvariant(t)
+}
+
+// TestLedgerInvariant walks a mixed sequence over both quest kinds and
+// checks after every step that every escrowed ugnot is accounted for:
+//
+//	posted == paidTotal + refundedToPosters + escrowTotal
+//	realm ugnot balance == escrowTotal
+func TestLedgerInvariant(cur realm, t *testing.T) {
+	defer resetTestState()
+	var posted, refunded int64
+	ledger := func(label string) {
+		t.Helper()
+		if posted != paidTotal+refunded+escrowTotal {
+			t.Fatalf("%s: posted %d != paid %d + refunded %d + escrow %d",
+				label, posted, paidTotal, refunded, escrowTotal)
+		}
+		assertInvariant(t)
+	}
+	post := func(total int64) uint64 { // must be called in the test's frame
+		return 0
+	}
+	_ = post
+
+	testing.SetHeight(baseH)
+
+	// Post every quest at baseH so its deadline check passes; heights move
+	// afterwards. q1 slots 9M/3, q2 contest 5M, q3 contest 10, q4 contest
+	// 6M (never entered), q5 slots 3M/1, q6 slots 3M/1.
+	type postSpec struct {
+		kind  string
+		total int64
+	}
+	_ = postSpec{}
+
+	testing.IssueCoins(realmAddr(), ugnot(9000000))
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(ugnot(9000000))
+	id1 := PostSlots(cross(cur), "s1", "", 3, lease, review, deadline)
+	posted += 9000000
+	testing.IssueCoins(realmAddr(), ugnot(5000000))
+	testing.SetOriginSend(ugnot(5000000))
+	id2 := PostContest(cross(cur), "c1", "", 3, review, deadline)
+	posted += 5000000
+	testing.IssueCoins(realmAddr(), ugnot(10))
+	testing.SetOriginSend(ugnot(10))
+	id3 := PostContest(cross(cur), "c2", "", 3, review, deadline)
+	posted += 10
+	testing.IssueCoins(realmAddr(), ugnot(6000000))
+	testing.SetOriginSend(ugnot(6000000))
+	id4 := PostContest(cross(cur), "c3", "", 3, review, deadline)
+	posted += 6000000
+	testing.IssueCoins(realmAddr(), ugnot(3000000))
+	testing.SetOriginSend(ugnot(3000000))
+	id5 := PostSlots(cross(cur), "s2", "", 1, lease, review, deadline)
+	posted += 3000000
+	testing.IssueCoins(realmAddr(), ugnot(3000000))
+	testing.SetOriginSend(ugnot(3000000))
+	id6 := PostSlots(cross(cur), "s3", "", 1, lease, review, deadline)
+	posted += 3000000
+	ledger("post all")
+
+	// q1: two workers submit; accept slot 0, reject slot 1 (reopens), then
+	// cancel -> both free slots' shares back to the poster.
+	testing.SetRealm(testing.NewUserRealm(w1))
+	Claim(cross(cur), id1)
+	Submit(cross(cur), id1, "https://p", "")
+	testing.SetRealm(testing.NewUserRealm(w2))
+	Claim(cross(cur), id1)
+	Submit(cross(cur), id1, "https://p", "")
+	testing.SetRealm(testing.NewUserRealm(poster))
+	Accept(cross(cur), id1, 0)
+	ledger("q1 accept")
+	Reject(cross(cur), id1, 1, "no")
+	ledger("q1 reject reopen")
+	Cancel(cross(cur), id1)
+	refunded += 6000000
+	ledger("q1 cancel")
+
+	// q2 + q3 entries while open.
+	for _, w := range []address{w1, w2, w3} {
+		testing.SetRealm(testing.NewUserRealm(w))
+		Submit(cross(cur), id2, "https://e", "")
+		Submit(cross(cur), id3, "https://e", "")
+	}
+	ledger("contest entries")
+
+	// q5: claim + submit for the auto-payout path.
+	testing.SetRealm(testing.NewUserRealm(w1))
+	Claim(cross(cur), id5)
+	Submit(cross(cur), id5, "https://p", "")
+
+	// q6: claim + submit near the deadline so its review window overlaps it.
+	testing.SetHeight(deadline - lease - 10)
+	testing.SetRealm(testing.NewUserRealm(w1))
+	Claim(cross(cur), id6)
+	Submit(cross(cur), id6, "https://p", "")
+
+	// Judging window: q2 award; q4 refund (no entries).
+	testing.SetHeight(deadline)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	Disqualify(cross(cur), id2, 2, "bad")
+	Award(cross(cur), id2, 0)
+	ledger("q2 award")
+	Refund(cross(cur), id4)
+	refunded += 6000000
+	ledger("q4 refund")
+
+	// q6: reject inside review but past the deadline -> share to poster.
+	testing.SetHeight(deadline - lease - 10 + review - 50)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	Reject(cross(cur), id6, 0, "no")
+	refunded += 3000000
+	ledger("q6 reject refund")
+
+	// Past judging: q3 split (remainder 1 to poster), q5 auto payout.
+	testing.SetHeight(deadline + review + 1)
+	testing.SetRealm(testing.NewUserRealm(rando))
+	ClaimPayout(cross(cur), id3)
+	refunded += 1
+	ledger("q3 split")
+	testing.SetRealm(testing.NewUserRealm(w1))
+	ClaimPayout(cross(cur), id5)
+	ledger("q5 auto payout")
+
+	uassert.Equal(t, int64(0), escrowTotal)
+	uassert.Equal(t, 0, active.Size())
+}
