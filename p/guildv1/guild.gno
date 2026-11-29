@@ -57,6 +57,7 @@ var (
 	ErrInvalidSlots       = errors.New("guild: slots out of range [1, 10]")
 	ErrRewardNotDivisible = errors.New("guild: reward must split evenly across slots")
 	ErrInvalidMaxEntries  = errors.New("guild: max entries out of range [1, 20]")
+	ErrRewardTooSmall     = errors.New("guild: reward must be at least one ugnot per possible entry")
 	ErrAlreadyWorking     = errors.New("guild: caller already holds a slot on this quest")
 	ErrNoFreeSlot         = errors.New("guild: no free slot on this quest")
 	ErrQuestClosed        = errors.New("guild: quest is closed")
@@ -618,6 +619,9 @@ func NewContest(id uint64, poster address, title, spec string, reward int64, max
 	if maxEntries < 1 || maxEntries > MaxEntries {
 		return nil, ErrInvalidMaxEntries
 	}
+	if reward < int64(maxEntries) {
+		return nil, ErrRewardTooSmall
+	}
 	if reviewBlocks < MinBlocks || reviewBlocks > MaxBlocks {
 		return nil, ErrInvalidReview
 	}
@@ -702,8 +706,11 @@ func (q *ContestQuest) Award(p address, h int64, idx int) error {
 	if p != q.poster {
 		return ErrNotPoster
 	}
-	if q.state != ContestRunning {
+	if q.state == ContestAwarded {
 		return ErrWinnerChosen
+	}
+	if q.state != ContestRunning {
+		return ErrQuestClosed
 	}
 	if h < q.deadline {
 		return ErrBeforeDeadline
