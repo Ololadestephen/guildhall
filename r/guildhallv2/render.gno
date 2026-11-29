@@ -323,6 +323,8 @@ an equal split when the poster goes quiet.
 
 ## The rules
 
+- A contest reward must be at least one ugnot per possible entry, so a
+  split never pays zero.
 - A claim lasts LeaseBlocks; once it lapses the slot opens again.
 - While a submission is pending its share can only settle by Accept,
   Reject or ClaimPayout — silence always favours workers.

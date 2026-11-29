@@ -231,7 +231,6 @@ func Award(cur realm, id uint64, entry int) {
 	w := q.Entry(entry).Worker
 	// State, index and totals move before coins do.
 	escrowTotal -= q.Reward()
-	paidTotal += q.Reward()
 	recordPayout(q.Poster(), w, q.ID(), q.Reward(), false)
 	dropIfSettled(q)
 	pay(cur, w, q.Reward())
@@ -292,8 +291,10 @@ func ClaimPayout(cur realm, id uint64) {
 			wp.PaidIDs = append(wp.PaidIDs, qq.ID())
 		}
 		dropIfSettled(qq)
-		for _, w := range payees {
-			pay(cur, w, share)
+		if share > 0 {
+			for _, w := range payees {
+				pay(cur, w, share)
+			}
 		}
 		if remainder > 0 {
 			pay(cur, qq.Poster(), remainder)
