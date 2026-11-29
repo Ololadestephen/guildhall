@@ -8,7 +8,7 @@ mirror="$root/.desloppify-mirror"
 state="$(mktemp -d)/saved-state"
 [ -d "$mirror/.desloppify" ] && cp -R "$mirror/.desloppify" "$state"
 rm -rf "$mirror" && mkdir -p "$mirror"
-(cd "$root" && find . -path ./.desloppify-mirror -prune -o -name '*.gno' -print | while read -r f; do
+(cd "$root" && find . \( -path ./.desloppify-mirror -o -path ./notes \) -prune -o -name '*.gno' -print | while read -r f; do
   mkdir -p "$mirror/$(dirname "$f")"
   cp "$f" "$mirror/${f%.gno}.go"
 done)

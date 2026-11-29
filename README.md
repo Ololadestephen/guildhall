@@ -130,9 +130,21 @@ planned for `p/guild/v1`.
 ```sh
 gno test ./...
 # ok   ./p/guild       (19 tests — every transition and validation rule)
+# ok   ./p/guildv1     (v2 package — slots + contest state machines)
 # ok   ./r/guildhall   (18 tests + 1 filetest — lifecycle, auth, payment,
 #                        escrow totals, rendering, malicious-input escaping)
+# ok   ./r/guildhallv2 (v2 realm — multi-worker quests, JSON read API,
+#                        + 2 filetests)
 ```
+
+`p/guildv1` and `r/guildhallv2` are the v2 package/realm (modules
+`gno.land/p/nym-ololade001/guild/v1` and
+`gno.land/r/nym-ololade001/guildhall/v2`), not yet deployed. Local dev:
+run `gno test` from the repo root — the toolchain resolves
+`gno.land/p/nym-ololade001/guild/v1` to `p/guildv1/` by scanning sibling
+`gnomod.toml` packages in the workspace; for gnodev pass each package
+side as `-extra-root` (`-extra-root ./p -extra-root ./r`) so both quest
+packages and realms load.
 
 ## Roadmap
 
