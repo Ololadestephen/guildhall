@@ -3,6 +3,7 @@
 // short human title + one-line "what to do" hint; raw detail only in
 // `detail`, which the tx dialog shows behind a "Details" disclosure.
 
+import { CHAIN_NAME } from "../chain/config";
 import { ChainError } from "../chain/qeval";
 import { WalletError } from "./adena";
 
@@ -67,9 +68,9 @@ export function friendlyError(e: unknown): FriendlyError {
   }
   if (e instanceof ChainError) {
     if (e.kind === "network") {
-      return { title: "Can’t reach Onyx right now.", hint: "We’ll keep trying.", detail: e.message };
+      return { title: `Can’t reach ${CHAIN_NAME} right now.`, hint: "We’ll keep trying.", detail: e.message };
     }
-    return { title: "Couldn’t read from Onyx.", hint: "We’ll keep trying.", detail: e.message };
+    return { title: `Couldn’t read from ${CHAIN_NAME}.`, hint: "We’ll keep trying.", detail: e.message };
   }
   if (e instanceof Error) {
     return { title: "Something went wrong.", detail: e.message };

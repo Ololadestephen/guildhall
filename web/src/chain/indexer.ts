@@ -54,7 +54,9 @@ interface GqlTx {
 
 /** All successful MsgCall transactions that touched the realm, oldest first. */
 export async function fetchRealmTxs(realmPath: string = REALM_PATH): Promise<RealmTx[]> {
-  if (!INDEXER_URL) throw new ChainError("no indexer configured", "network");
+  // No indexer configured (local gnodev) is not an outage: history still
+  // renders from the realm, only the per-tx links go missing.
+  if (!INDEXER_URL) return [];
   const filter = {
     success: true,
     message: [

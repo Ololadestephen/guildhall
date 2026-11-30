@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { WalletError } from "../adena";
+import { CHAIN_NAME } from "../../chain/config";
 import { ChainError } from "../../chain/qeval";
 import { friendlyError, isRejection, realmErrorCopy, type FriendlyError } from "../errors";
 
@@ -66,7 +67,7 @@ describe("friendlyError (wallet)", () => {
   });
   it("maps chain errors to the keep-trying copy", () => {
     const f = friendlyError(new ChainError("fetch failed: ECONNREFUSED", "network"));
-    expect(f.title).toBe("Can’t reach Onyx right now.");
+    expect(f.title).toBe(`Can’t reach ${CHAIN_NAME} right now.`);
     expect(f.hint).toBe("We’ll keep trying.");
     checkFriendly(f);
   });

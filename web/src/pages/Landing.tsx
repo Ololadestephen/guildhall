@@ -5,7 +5,7 @@ import { useChainQuery } from "../app/chainQuery";
 import { fetchAllQuests, fetchAllQuestsV2 } from "../chain/store";
 import { ContractStatus, statusAt } from "../chain/rules";
 import { formatGNOT } from "../chain/amount";
-import { AGENT_ADDRESS } from "../chain/config";
+import { AGENT_ADDRESS, CHAIN_NAME } from "../chain/config";
 import { gnoscanRealmUrl } from "../chain/indexer";
 import type { QuestViewV2 } from "../chain/types";
 import { Icon, Logo } from "../components/icons";
@@ -92,14 +92,14 @@ export function Landing() {
               <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={paidSum} duration={0.8} /> GNOT</> : "—"}</strong> paid out{" "}
               <Icon name="external" />
             </a>
-            <span>Onyx testnet</span>
+            <span>{CHAIN_NAME}</span>
           </div>
           <div className="hero-source">
             {state.kind === "ok"
               ? `Live from the realm · block ${h} · refreshed ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
               : state.kind === "error"
-                ? "Could not reach Onyx — trying again"
-                : "Reading from Onyx…"}
+                ? `Could not reach ${CHAIN_NAME} — trying again`
+                : `Reading from ${CHAIN_NAME}…`}
           </div>
         </div>
         <div className="product-window">
@@ -133,7 +133,7 @@ export function Landing() {
                 </Link>
               </nav>
               <p className="preview-side-caption">
-                Onyx testnet
+                {CHAIN_NAME}
                 <br />
                 The realm keeps the terms.
               </p>
