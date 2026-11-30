@@ -201,6 +201,22 @@ test("(c) board shows kind badges + occupancy; legacy page keeps v1 actions", as
   await expect(page.locator(".notice-grid").first()).toContainText("slots open");
   await expect(page.locator(".notice-grid").first()).toContainText("entries");
 
+  // Quest activity rows render on both kinds once the section is in view
+  // (full-page screenshots can show the section empty — this proves the
+  // real scroll path reveals the AnimatedList items).
+  for (const kind of ["slots", "contest"]) {
+    const href = await page
+      .locator(`.notice-card:has(.kind-badge.${kind})`)
+      .first()
+      .getAttribute("href");
+    await page.goto(href!);
+    await expect(page.locator(".quest-topline .pill")).toBeVisible({ timeout: 20_000 });
+    await page.locator(".activity").scrollIntoViewIfNeeded();
+    await expect(page.locator(".activity-row").first()).toBeVisible({ timeout: 10_000 });
+    await page.goBack();
+    await expect(page.locator(".notice-grid").first()).toBeVisible({ timeout: 20_000 });
+  }
+
   // Legacy v1 page still renders and offers the v1 actions.
   const h = await chainHeight();
   const lid = await seedQuest("poster", {
