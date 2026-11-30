@@ -77,9 +77,29 @@ export function friendlyError(e: unknown): FriendlyError {
   return { title: "Something went wrong." };
 }
 
-// Realm errors (p/guild/guild.gno:24-47). The tx log carries the message
-// text ("guild: ..."), not the identifier — match on the stable prefix.
+// Realm errors. v1: p/guild/guild.gno:24-47; v2: p/guildv1/guild.gno:34-68.
+// The tx log carries the message text ("guild: ..."), not the identifier —
+// match on the stable prefix.
 const GUILD_ERR_COPY: [RegExp, FriendlyError][] = [
+  // v2-specific (p/guildv1/guild.gno)
+  [/no free slot/, { title: "No free slot left on this quest.", hint: "Pick another quest or check back — a claim can lapse." }],
+  [/already holds a slot/, { title: "You’re already working this quest.", hint: "One live slot per worker." }],
+  [/review window after the deadline is still open/, { title: "The judging window is still open.", hint: "Wait for it to lapse, then the split can be triggered." }],
+  [/judging window has closed/, { title: "The judging window has closed." }],
+  [/nothing left to refund/, { title: "Nothing left to refund.", hint: "No free slots remain." }],
+  [/reward must split evenly/, { title: "The reward must split evenly across slots.", hint: "Pick a total that divides by the slot count." }],
+  [/at least one ugnot per possible entry/, { title: "The reward is too small.", hint: "It needs at least one ugnot per possible entry." }],
+  [/max entries out of range/, { title: "Max entries must be 1–20." }],
+  [/already entered/, { title: "You already entered this contest." }],
+  [/contest is full/, { title: "This contest is full.", hint: "All entries are in — judging comes next." }],
+  [/winner already chosen/, { title: "A winner was already chosen." }],
+  [/no valid entries/, { title: "No valid entries to pay." }],
+  [/quest has entries/, { title: "Entries are already in — it can’t be cancelled." }],
+  [/bad index/, { title: "That slot or entry index doesn’t exist." }],
+  [/entry is disqualified/, { title: "That entry is disqualified." }],
+  [/wrong quest kind/, { title: "That call doesn’t apply to this kind of quest." }],
+  [/quest is closed/, { title: "This quest is closed." }],
+  // v1 (p/guild/guild.gno:24-47)
   [/invalid poster/, { title: "That isn’t a valid poster address." }],
   [/title is required/, { title: "A title is required." }],
   [/title exceeds 80 bytes/, { title: "The title is over 80 bytes." }],

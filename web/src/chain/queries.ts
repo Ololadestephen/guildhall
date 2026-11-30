@@ -148,3 +148,23 @@ if p == nil {
 return s + "}"
 }()`;
 }
+
+// ── v2 realm JSON read API (r/guildhallv2/json.gno) ────────────────────
+// Each expr is a plain realm function call evaluated in the realm's scope —
+// no PREAMBLE plumbing needed. ids go through safeUint, addresses through
+// isGnoAddress before interpolation.
+export const TOTALS_V2_EXPR = "TotalsJSON()";
+export const ACTIVE_V2_EXPR = "ActiveJSON()";
+
+export function questExprV2(id: number | bigint): string {
+  return `QuestJSON(${safeUint(Number(id), "quest id")})`;
+}
+
+export function questsRangeExprV2(from: number, to: number): string {
+  return `QuestsJSON(${safeUint(from, "range start")},${safeUint(to, "range end")})`;
+}
+
+export function profileExprV2(address: string): string {
+  if (!isGnoAddress(address)) throw new Error(`not a gno address: ${address}`);
+  return `ProfileJSON("${address}")`;
+}

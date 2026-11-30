@@ -62,3 +62,79 @@ export type ReadState<T> =
   | { kind: "loading" }
   | { kind: "ok"; data: T; stale: boolean }
   | { kind: "error"; message: string; last?: T };
+
+// ── v2 realm views (r/guildhall/v2 JSON read API) ──────────────────────
+// Amounts and heights arrive as JSON strings; kinds/phases as strings.
+
+export type SlotStatus = "free" | "claimed" | "submitted" | "paid" | "refunded";
+
+export interface SlotViewV2 {
+  idx: number;
+  status: SlotStatus; // effective status at the read height (realm-computed)
+  worker: string; // "" when unset
+  leaseEnd: bigint;
+  proofURL: string;
+  note: string;
+  submittedAt: bigint;
+  autoPaid: boolean;
+}
+
+export interface EntryViewV2 {
+  idx: number;
+  worker: string;
+  proofURL: string;
+  note: string;
+  height: bigint;
+  disqualified: boolean;
+  reason: string;
+}
+
+interface QuestBaseV2 {
+  id: bigint;
+  phase: string;
+  title: string;
+  spec: string;
+  poster: string;
+  reviewBlocks: bigint;
+  deadline: bigint;
+  escrowed: bigint;
+  history: QuestEventView[];
+}
+
+export interface SlotsQuestViewV2 extends QuestBaseV2 {
+  kind: "slots";
+  total: bigint;
+  share: bigint;
+  leaseBlocks: bigint;
+  closed: boolean;
+  slotCount: number;
+  slots: SlotViewV2[];
+}
+
+export interface ContestQuestViewV2 extends QuestBaseV2 {
+  kind: "contest";
+  reward: bigint;
+  maxEntries: number;
+  judgeEnd: bigint;
+  state: string; // running|awarded|split|refunded|cancelled
+  winner: number; // -1 none
+  entries: EntryViewV2[];
+}
+
+export type QuestViewV2 = SlotsQuestViewV2 | ContestQuestViewV2;
+
+export interface TotalsV2 extends Totals {
+  height: bigint;
+}
+
+export interface ProfileViewV2 {
+  posted: number;
+  paid: number;
+  accepted: number;
+  autoAccepted: number;
+  splits: number;
+  earned: bigint;
+  spent: bigint;
+  postedIDs: number[];
+  paidIDs: number[];
+}

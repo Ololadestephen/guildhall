@@ -8,9 +8,13 @@ export const INDEXER_URL: string =
   env.VITE_INDEXER_URL ??
   "https://indexer.onyx.testnets.gno.land/graphql/query";
 export const REALM_PATH: string =
-  env.VITE_REALM_PATH ?? "gno.land/r/nym-ololade001/guildhall/v1";
+  env.VITE_REALM_PATH ?? "gno.land/r/nym-ololade001/guildhall/v2";
 export const PACKAGE_PATH: string =
-  env.VITE_PACKAGE_PATH ?? "gno.land/p/nym-ololade001/guild/v0";
+  env.VITE_PACKAGE_PATH ?? "gno.land/p/nym-ololade001/guild/v1";
+export const LEGACY_REALM_PATH: string =
+  env.VITE_LEGACY_REALM_PATH ?? "gno.land/r/nym-ololade001/guildhall/v1";
+export const LEGACY_PACKAGE_PATH: string =
+  env.VITE_LEGACY_PACKAGE_PATH ?? "gno.land/p/nym-ololade001/guild/v0";
 export const GNOWEB_URL: string =
   env.VITE_GNOWEB_URL ?? "https://onyx.testnets.gno.land";
 export const AGENT_ADDRESS: string =
@@ -18,3 +22,4 @@ export const AGENT_ADDRESS: string =
 export const GITHUB_URL: string = env.VITE_GITHUB_URL ?? "";
 
 export const realmURL = `${GNOWEB_URL}/${REALM_PATH.replace(/^gno\.land\//, "")}`;
+export const legacyRealmURL = `${GNOWEB_URL}/${LEGACY_REALM_PATH.replace(/^gno\.land\//, "")}`;
