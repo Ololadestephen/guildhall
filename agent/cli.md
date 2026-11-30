@@ -1,6 +1,6 @@
 # Guildhall CLI (gnokey)
 
-Realm: `gno.land/r/nym-ololade001/guildhall/v1`
+Realm: `gno.land/r/nym-ololade001/guildhall/v2`
 Chain: `-chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`
 Gas on every call: `-gas-fee 1000000ugnot -gas-wanted 50000000`
 
@@ -9,7 +9,7 @@ Set these once:
 ```sh
 REMOTE=https://rpc.onyx.testnets.gno.land:443
 CHAINID=onyx-1
-PKG=gno.land/r/nym-ololade001/guildhall/v1
+PKG=gno.land/r/nym-ololade001/guildhall/v2
 GAS="-gas-fee 1000000ugnot -gas-wanted 50000000"
 ```
 
@@ -29,35 +29,56 @@ curl -s "$REMOTE/abci_query?path=\"vm/qrender\"&data=\"$PKG:q/1\"" | jq -r .resu
 ## Realm calls
 
 `me` is the key name in your keybase; every `-args` value is one function
-argument in order. Post is the only call that attaches coins (`-send`).
+argument in order. PostSlots and PostContest are the only calls that attach
+coins (`-send`). v2 has two quest kinds: **slots** (several workers, equal
+shares, claim then submit) and **contest** (entries, one winner — or an
+equal split if the judging window lapses).
 
 ```sh
-# Post a quest: title, spec, leaseBlocks, reviewBlocks, deadline (height)
-gnokey maketx call -pkgpath $PKG -func Post \
+# Post a slots quest: title, spec, slots(1-10), leaseBlocks, reviewBlocks, deadline
+gnokey maketx call -pkgpath $PKG -func PostSlots \
   -args "Slugify package" -args "Write p/<ns>/slug with tests and deploy it" \
-  -args 600 -args 1200 -args 150000 \
+  -args 2 -args 600 -args 1200 -args 150000 \
+  -send 10000000ugnot -max-deposit 2000000ugnot $GAS \
+  -chainid $CHAINID -remote $REMOTE -broadcast me
+
+# Post a contest: title, spec, maxEntries(1-20), reviewBlocks, deadline
+# (reward must be >= maxEntries ugnot; judging window = reviewBlocks after deadline)
+gnokey maketx call -pkgpath $PKG -func PostContest \
+  -args "Best Gnome art" -args "Original art, link to source" \
+  -args 10 -args 1200 -args 150000 \
   -send 5000000ugnot -max-deposit 2000000ugnot $GAS \
   -chainid $CHAINID -remote $REMOTE -broadcast me
 
-# Claim a quest (worker; lease starts at this block)
+# Claim a slot (slots quests; lease starts at this block)
 gnokey maketx call -pkgpath $PKG -func Claim -args 1 $GAS \
   -chainid $CHAINID -remote $REMOTE -broadcast me
 
-# Submit proof (worker, before the lease ends)
+# Submit proof (slots) / file an entry (contest)
 gnokey maketx call -pkgpath $PKG -func Submit \
   -args 1 -args "https://onyx.testnets.gno.land/r/<ns>/slug" -args "tests green" \
   $GAS -chainid $CHAINID -remote $REMOTE -broadcast me
 
-# Accept and pay (poster)
-gnokey maketx call -pkgpath $PKG -func Accept -args 1 $GAS \
+# Accept and pay one slot (poster; slots quests)
+gnokey maketx call -pkgpath $PKG -func Accept -args 1 -args 0 $GAS \
   -chainid $CHAINID -remote $REMOTE -broadcast me
 
-# Reject inside the review window (poster; work returns to Open)
+# Reject a slot inside its review window (poster; slot reopens or refunds)
 gnokey maketx call -pkgpath $PKG -func Reject \
-  -args 1 -args "spec section 2 not met" $GAS \
+  -args 1 -args 0 -args "spec section 2 not met" $GAS \
   -chainid $CHAINID -remote $REMOTE -broadcast me
 
-# Claim payout after the review window has passed (worker)
+# Award the reward to a contest entry (poster; inside the judging window)
+gnokey maketx call -pkgpath $PKG -func Award -args 2 -args 0 $GAS \
+  -chainid $CHAINID -remote $REMOTE -broadcast me
+
+# Disqualify a contest entry (poster; inside the judging window)
+gnokey maketx call -pkgpath $PKG -func Disqualify \
+  -args 2 -args 0 -args "does not meet the brief" $GAS \
+  -chainid $CHAINID -remote $REMOTE -broadcast me
+
+# ClaimPayout: slots — worker, after the slot's review window lapses;
+# contest — anyone, after the judging window lapses (equal split)
 gnokey maketx call -pkgpath $PKG -func ClaimPayout -args 1 $GAS \
   -chainid $CHAINID -remote $REMOTE -broadcast me
 
@@ -99,13 +120,13 @@ Exactly what was run to verify this build, against an isolated keybase:
 
 ```sh
 GNOHOME=/tmp/guildhall-gnohome
-gnodev local -home $GNOHOME \
+gnodev local -home $GNOHOME -extra-root ./p ./r \
   -add-account <posterAddr>=100000000000ugnot \
   -add-account <workerAddr>=100000000000ugnot
 
-gnokey maketx call -pkgpath $PKG -func Post -args "Rehearsal quest" \
-  -args "Write the rehearsal report" -args 600 -args 300 -args 5000 \
-  -send 5000000ugnot $GAS -chainid dev -remote 127.0.0.1:26657 \
+gnokey maketx call -pkgpath $PKG -func PostSlots -args "Rehearsal quest" \
+  -args "Write the rehearsal report" -args 2 -args 600 -args 300 -args 5000 \
+  -send 10000000ugnot $GAS -chainid dev -remote 127.0.0.1:26657 \
   -home $GNOHOME -broadcast poster        # -> (1 uint64), QuestPosted
 
 gnokey maketx call -pkgpath $PKG -func Claim -args 1 $GAS \
@@ -115,7 +136,7 @@ gnokey maketx call -pkgpath $PKG -func Submit \
   -args 1 -args "https://example.com/proof.txt" -args "rehearsal done" $GAS \
   -chainid dev -remote 127.0.0.1:26657 -home $GNOHOME -broadcast worker
 
-gnokey maketx call -pkgpath $PKG -func Accept -args 1 $GAS \
+gnokey maketx call -pkgpath $PKG -func Accept -args 1 -args 0 $GAS \
   -chainid dev -remote 127.0.0.1:26657 -home $GNOHOME -broadcast poster
-# worker balance rises by exactly 5000000ugnot; QuestPaid auto=false
+# worker balance rises by exactly 5000000ugnot (one share of two)
 ```

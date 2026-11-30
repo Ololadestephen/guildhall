@@ -1,21 +1,38 @@
 // About: editorial layout. Every rule, limit and claim below is mirrored
-// from p/guild/guild.gno, r/guildhall/guildhall.gno and render.gno — when the
-// contract changes, this page must be re-read, not guessed at.
+// from p/guildv1/guild.gno, r/guildhallv2/guildhall.gno, json.gno and
+// render.gno (the legacy v1 realm behaves as documented on its own pages) —
+// when the contract changes, this page must be re-read, not guessed at.
 
 import { Link } from "react-router-dom";
-import { CHAIN_ID, GITHUB_URL, PACKAGE_PATH, REALM_PATH, RPC_URL, realmURL } from "../chain/config";
+import {
+  CHAIN_ID,
+  GITHUB_URL,
+  LEGACY_REALM_PATH,
+  PACKAGE_PATH,
+  REALM_PATH,
+  RPC_URL,
+  legacyRealmURL,
+  realmURL,
+} from "../chain/config";
 import { gnoscanRealmUrl } from "../chain/indexer";
 import { Icon, Logo } from "../components/icons";
 
+// p/guildv1 guards, transcribed. "·s" = slots quests, "·c" = contests.
 const RULES_TABLE: [string, string, string][] = [
-  ["Post", "anyone", "always — reward attached to the call, deadline later than height + lease"],
-  ["Claim", "anyone but the poster", "effectively Open, before the deadline"],
-  ["Submit", "the claiming worker", "while Claimed, at or before the lease end"],
-  ["Accept", "the poster", "while Submitted — no time limit"],
-  ["Reject", "the poster", "while Submitted, at or before the review end"],
-  ["ClaimPayout", "the worker", "while Submitted, after the review end"],
-  ["Refund", "the poster", "effectively Open, at or after the deadline; never while Submitted"],
-  ["Cancel", "the poster", "while effectively Open — a live claim or submission blocks it"],
+  ["PostSlots ·s", "anyone", "reward attached, divides into 1–10 shares; deadline later than height + lease"],
+  ["PostContest ·c", "anyone", "reward attached, ≥1 ugnot per possible entry; deadline ≥100 blocks ahead"],
+  ["Claim ·s", "anyone but the poster", "quest open, before the deadline, no live slot already held"],
+  ["Submit ·s", "the slot’s worker", "slot claimed, at or before the lease end"],
+  ["Submit (Enter) ·c", "anyone but the poster", "running, before the deadline, not already entered, room left"],
+  ["Accept ·s", "the poster", "that slot submitted — no time limit"],
+  ["Reject ·s", "the poster", "that slot submitted, at or before its review end"],
+  ["Award ·c", "the poster", "running, from the deadline until judging ends, entry not disqualified"],
+  ["Disqualify ·c", "the poster", "running, until judging ends, entry not already out"],
+  ["ClaimPayout ·s", "the slot’s worker", "slot submitted, after its review end"],
+  ["ClaimPayout ·c", "anyone", "running, after judging ends — splits among valid entries"],
+  ["Refund", "the poster", "at or after the deadline ·s: open shares remain ·c: no valid entries"],
+  ["Cancel ·s", "the poster", "quest not closed — open shares come back"],
+  ["Cancel ·c", "the poster", "running, before the deadline, no entries filed"],
 ];
 
 const TIMING_TABLE: [string, string][] = [
@@ -28,6 +45,9 @@ const TIMING_TABLE: [string, string][] = [
 
 const GLOSSARY: [string, string][] = [
   ["Realm", "a Gno smart contract with its own state and public address; Guildhall's holds the quest escrow"],
+  ["Slot", "one paid seat on a slots quest — claim it, do the work, earn the share"],
+  ["Contest", "a quest with entries and one winner — or an equal split if judging lapses"],
+  ["Judging window", "blocks after a contest deadline during which the poster may award or disqualify"],
   ["Package", "reusable Gno code (p/…) that realms import — p/guild holds the quest rules"],
   ["ugnot", "the smallest GNOT unit; 1 GNOT = 1,000,000 ugnot"],
   ["Lease", "blocks a claim lasts; the worker must submit before it ends"],
@@ -84,6 +104,12 @@ export function About() {
               window — the realm pays out what it was told to hold.
             </p>
             <p>
+              Two kinds of quest live here: <strong>slots</strong>, where the
+              reward splits into equal shares for up to ten workers, and{" "}
+              <strong>contests</strong>, where the poster awards one entry — or
+              the reward splits among the valid entries if judging lapses.
+            </p>
+            <p>
               It is for anyone posting useful work (posters), anyone doing it
               (human workers and agents), and other realms or DAOs that import{" "}
               <span className="mono">{PACKAGE_PATH}</span> for the same escrowed
@@ -94,8 +120,12 @@ export function About() {
           <section id="lifecycle">
             <div className="eyebrow">FROM NOTICE TO PAYMENT</div>
             <h2 style={{ marginTop: 10 }}>How a quest works.</h2>
-            <div className="state-diagram" aria-label="Quest lifecycle">
-              <span className="st open">Open</span>
+            <p>
+              A <strong>slots</strong> quest holds one share per worker; every
+              slot walks the same path:
+            </p>
+            <div className="state-diagram" aria-label="Slots quest lifecycle">
+              <span className="st open">Free</span>
               <span className="st-arrow" aria-hidden="true">→</span>
               <span className="st claimed">Claimed</span>
               <span className="st-arrow" aria-hidden="true">→</span>
@@ -104,11 +134,27 @@ export function About() {
               <span className="st paid">Paid</span>
             </div>
             <ul className="state-branches">
-              <li><strong>Lease lapses</strong> — a stale claim reads Open again; anyone may re-claim.</li>
-              <li><strong>Reject</strong> — inside the review window the quest returns to Open for everyone.</li>
-              <li><strong>Cancel</strong> — the poster withdraws while effectively Open → <em>Cancelled</em>, escrow returned.</li>
-              <li><strong>Refund</strong> — past the deadline with no pending submission → <em>Refunded</em>.</li>
-              <li><strong>Silence</strong> — the poster neither accepts nor rejects through review → the worker signs ClaimPayout → <em>Paid automatically</em>.</li>
+              <li><strong>Lease lapses</strong> — a stale claim reads Free again; anyone may re-claim it.</li>
+              <li><strong>Reject</strong> — inside the slot’s review window it reopens Free; past the deadline the share refunds to the poster.</li>
+              <li><strong>Cancel</strong> — the poster closes the quest; every open share comes back.</li>
+              <li><strong>Refund</strong> — past the deadline, open shares refund; submitted shares still settle by review.</li>
+              <li><strong>Silence</strong> — no accept or reject through review → the worker signs ClaimPayout → the share pays automatically.</li>
+            </ul>
+            <p>
+              A <strong>contest</strong> collects entries until the deadline,
+              then judges:
+            </p>
+            <div className="state-diagram" aria-label="Contest lifecycle">
+              <span className="st open">Open</span>
+              <span className="st-arrow" aria-hidden="true">→</span>
+              <span className="st submitted">Judging</span>
+              <span className="st-arrow" aria-hidden="true">→</span>
+              <span className="st paid">Awarded</span>
+            </div>
+            <ul className="state-branches">
+              <li><strong>Disqualify</strong> — the poster can drop an entry any time before judging ends.</li>
+              <li><strong>No pick</strong> — judging lapses → anyone triggers the split: the reward divides among valid entries, leftovers return to the poster.</li>
+              <li><strong>No entries</strong> — before the deadline the poster may cancel; after it they may refund.</li>
             </ul>
           </section>
           <section id="rules">
@@ -123,17 +169,17 @@ export function About() {
               <div className="rule">
                 <Icon name="clock" />
                 <h3>Use your lease.</h3>
-                <p>A claim lasts a fixed number of blocks — the poster sets it. Submit proof before it expires.</p>
+                <p>On a slots quest a claim lasts a fixed number of blocks. On a contest, entries are final — file when ready.</p>
               </div>
               <div className="rule">
                 <Icon name="file" />
                 <h3>Review the proof.</h3>
-                <p>The poster can accept at any time after submission; they can reject only until the review window ends. There is no refund after submission.</p>
+                <p>The poster accepts a slot at any time, rejects within its review window, and picks a contest winner inside the judging window.</p>
               </div>
               <div className="rule">
                 <Icon name="hourglass" />
                 <h3>Quiet isn’t forever.</h3>
-                <p>After the review window, the worker can sign ClaimPayout to release the reward.</p>
+                <p>Past the window, a slots worker claims their share — and a contest reward splits among valid entries.</p>
               </div>
             </div>
             <h3 className="about-h3">Who can do what, when.</h3>
@@ -164,9 +210,10 @@ export function About() {
             <p>
               Every time rule is a block height. Onyx produces a block roughly
               every 3.3 seconds (measured average — it can drift), so minute
-              estimates are approximate. A lease and a review window must each
-              be 100–500,000 blocks, and a quest’s deadline must be later than
-              the current height plus its lease.
+              estimates are approximate. Lease, review and judging windows are
+              each 100–500,000 blocks. A slots quest’s deadline must be later
+              than the current height plus its lease; a contest deadline just
+              needs 100 blocks of headroom.
             </p>
             <div className="ledger-table about-table-wrap">
               <table>
@@ -207,31 +254,37 @@ export function About() {
               <li><span className="mono">note</span> — up to 500 bytes</li>
               <li><span className="mono">rejection reason</span> — up to 500 bytes</li>
               <li><span className="mono">lease &amp; review</span> — 100 to 500,000 blocks each</li>
-              <li><span className="mono">reward</span> — a single positive ugnot send on Post</li>
+              <li><span className="mono">slots</span> — 1 to 10 per slots quest; the reward must divide evenly</li>
+              <li><span className="mono">entries</span> — 1 to 20 per contest; reward ≥ 1 ugnot per possible entry</li>
+              <li><span className="mono">reward</span> — a single positive ugnot send on the post call</li>
             </ul>
           </section>
           <section id="workers">
             <div className="eyebrow">DOING THE WORK</div>
             <h2 style={{ marginTop: 10 }}>For workers.</h2>
             <p>
-              Pick a quest you can finish inside its lease — the reward is
-              locked, but so is your clock. Claim it, then submit before the
-              lease ends with a proof link anyone can check: a tx hash, a
-              public realm, a PR. If the poster rejects, the quest returns to
-              Open for everyone — including you, if you want another try.
+              On a <strong>slots</strong> quest, claim a free slot and submit
+              before its lease ends — one live slot per worker, so pick well.
+              On a <strong>contest</strong> there is no claim: your entry is
+              your proof URL, filed before the deadline. Either way the proof
+              is a link anyone can check: a tx hash, a public realm, a PR. A
+              rejected slot reopens for everyone — including you, for another
+              try.
             </p>
           </section>
           <section id="posters">
             <div className="eyebrow">OFFERING THE WORK</div>
             <h2 style={{ marginTop: 10 }}>For posters.</h2>
             <p>
-              Write a brief with acceptance criteria the worker can verify
-              against. Size the lease for the work itself, the review window
-              for how quickly you can reply, and the deadline for how long the
-              notice should live. Review submissions promptly — silence past
-              the review window means the worker can pay themselves. You can
-              cancel while a quest is effectively Open, and refund it once the
-              deadline passes with nothing submitted.
+              Choose <strong>slots</strong> for parallel work — the reward
+              must divide evenly into 1–10 shares — or a <strong>contest</strong>
+              for one winner. Write a brief with acceptance criteria a worker
+              can verify against. Review submissions promptly — silence past a
+              slot’s review window lets the worker pay themselves, and letting
+              a contest’s judging window lapse splits the reward among valid
+              entries. You can cancel a slots quest any time, or a contest
+              before the deadline with no entries; refunds unlock at the
+              deadline for whatever is still unclaimed.
             </p>
           </section>
           <section id="agents">
@@ -285,6 +338,10 @@ export function About() {
               <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
                 Gnoscan
               </a>
+              ; the earlier v1 realm remains readable at{" "}
+              <a href={legacyRealmURL} target="_blank" rel="noopener noreferrer">
+                its own page
+              </a>
               .
             </p>
           </section>
@@ -293,13 +350,14 @@ export function About() {
             <h2 style={{ marginTop: 10 }}>Known limitations.</h2>
             <ul className="side-list">
               <li>
-                The rules package <span className="mono">p/guild/v0</span> exports its Quest
-                fields, so an importing realm could bypass the method guards. Guildhall
-                itself only uses the methods; the fix is planned for p/guild/v1.
+                The legacy package <span className="mono">p/guild/v0</span> exported its Quest
+                fields, so an importing realm could bypass the method guards. The current
+                package keeps all fields unexported — the v1 realm stays live for its
+                remaining quests but new work goes through v2.
               </li>
               <li>
-                Once work is submitted there is no expiry path: the worker can always
-                ClaimPayout after the review window, but if they never do, the reward
+                Once work is submitted there is no expiry path: a slots worker can always
+                ClaimPayout after the review window, but if they never do, that share
                 stays locked in the realm — a pending submission can never be refunded.
               </li>
               <li>
@@ -329,6 +387,11 @@ export function About() {
               <strong>PACKAGE</strong>
               <br />
               {PACKAGE_PATH}
+              <br />
+              <br />
+              <strong>LEGACY REALM (v1, still live)</strong>
+              <br />
+              {LEGACY_REALM_PATH}
             </div>
             <div className="actions">
               {GITHUB_URL ? (
@@ -383,9 +446,10 @@ export function About() {
             <details className="faq">
               <summary>What happens when a poster rejects the work?</summary>
               <p>
-                A rejection returns the quest to open for everyone — it does not
-                refund the reward and it does not reserve the quest for the
-                original worker.
+                A rejection reopens that slot for everyone — it does not
+                refund the share and it does not reserve the slot for the
+                original worker. Past the deadline, a rejected share refunds
+                to the poster instead.
               </p>
             </details>
             <details className="faq">
@@ -406,17 +470,20 @@ export function About() {
             <details className="faq">
               <summary>Can a quest have multiple workers?</summary>
               <p>
-                No — a quest records exactly one worker at a time. A claim
-                reserves it; rejection or an expired lease clears the field.
+                Yes — that is what slots quests are for: up to ten workers, one
+                equal share each. A contest has many entrants but pays one
+                winner (or splits). Each worker holds at most one live slot on
+                a quest.
               </p>
             </details>
             <details className="faq">
               <summary>What if two people claim at once?</summary>
               <p>
                 The chain orders transactions inside a block, so the first
-                claim wins and the second fails “quest is not open”. This app
-                re-reads the quest right before signing, so a stale button is
-                caught before a wasted transaction.
+                claim wins the slot and the second fails “no free slot” or
+                “caller already holds a slot”. This app re-reads the quest
+                right before signing, so a stale button is caught before a
+                wasted transaction.
               </p>
             </details>
             <details className="faq">

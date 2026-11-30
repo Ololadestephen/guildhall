@@ -53,12 +53,12 @@ interface GqlTx {
 }
 
 /** All successful MsgCall transactions that touched the realm, oldest first. */
-export async function fetchRealmTxs(): Promise<RealmTx[]> {
+export async function fetchRealmTxs(realmPath: string = REALM_PATH): Promise<RealmTx[]> {
   if (!INDEXER_URL) throw new ChainError("no indexer configured", "network");
   const filter = {
     success: true,
     message: [
-      { route: "vm", vm_param: { exec: { pkg_path: REALM_PATH } } },
+      { route: "vm", vm_param: { exec: { pkg_path: realmPath } } },
     ],
   };
   let res: Response;
@@ -87,7 +87,7 @@ export async function fetchRealmTxs(): Promise<RealmTx[]> {
   for (const t of txs) {
     for (const m of t.messages) {
       if (m.value?.__typename !== "MsgCall") continue;
-      if (m.value.pkg_path !== REALM_PATH) continue;
+      if (m.value.pkg_path !== realmPath) continue;
       const events = (t.response?.events ?? [])
         .filter((e) => e.__typename === "GnoEvent" && e.type)
         .map((e) => ({
@@ -122,7 +122,8 @@ export function questIdFor(
   eventId?: string,
 ): number | null {
   if (eventId !== undefined && /^\d+$/.test(eventId)) return Number(eventId);
-  if (func === "Post") return null; // new id only exists in the event
+  // Post-family calls mint a new id that only exists in the event.
+  if (func === "Post" || func === "PostSlots" || func === "PostContest") return null;
   const a = args[0];
   if (a !== undefined && /^\d+$/.test(a)) return Number(a);
   return null;
@@ -161,8 +162,8 @@ export function gnoscanTxUrl(hashBase64: string): string {
   return `https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hashBase64)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
 }
 
-export function gnoscanRealmUrl(): string {
-  return `https://gnoscan.io/realms/details?path=${encodeURIComponent(REALM_PATH)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
+export function gnoscanRealmUrl(realmPath: string = REALM_PATH): string {
+  return `https://gnoscan.io/realms/details?path=${encodeURIComponent(realmPath)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
 }
 
 export function gnoscanAccountUrl(address: string): string {
