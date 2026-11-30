@@ -11,7 +11,9 @@ import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 
 // Env overrides let playwright.live.config.ts point the same helpers at Onyx.
 export const RPC = process.env.E2E_RPC ?? "http://127.0.0.1:26657";
-export const REALM = process.env.E2E_REALM ?? "gno.land/r/nym-ololade001/guildhall/v1";
+export const REALM = process.env.E2E_REALM ?? "gno.land/r/nym-ololade001/guildhall/v2";
+export const LEGACY_REALM =
+  process.env.E2E_LEGACY_REALM ?? "gno.land/r/nym-ololade001/guildhall/v1";
 export const CHAIN_ID = process.env.E2E_CHAIN_ID ?? "dev";
 
 // gnodev's default deployer (contribs/gnodev → integration.DefaultAccount_*).
@@ -151,10 +153,10 @@ export async function chainHeight(): Promise<number> {
   return Number(j.result.sync_info.latest_block_height);
 }
 
-async function qeval(expr: string): Promise<string> {
+async function qeval(expr: string, realm: string = REALM): Promise<string> {
   const url =
     `${RPC}/abci_query?path=${encodeURIComponent("vm/qeval")}` +
-    `&data=${encodeURIComponent(Buffer.from(`${REALM}.${expr}`).toString("base64"))}`;
+    `&data=${encodeURIComponent(Buffer.from(`${realm}.${expr}`).toString("base64"))}`;
   const j = (await (await fetch(url)).json()) as {
     result?: { response?: { ResponseBase?: { Data?: string } } };
   };
@@ -163,7 +165,13 @@ async function qeval(expr: string): Promise<string> {
 }
 
 export async function questCount(): Promise<number> {
-  const s = await qeval("quests.Size()");
+  const s = await qeval("TotalsJSON()");
+  const m = /\\"size\\":(\d+)/.exec(s);
+  return m ? Number(m[1]) : 0;
+}
+
+export async function legacyQuestCount(): Promise<number> {
+  const s = await qeval("quests.Size()", LEGACY_REALM);
   const m = /\((\d+)\s+int\)/.exec(s);
   return m ? Number(m[1]) : 0;
 }
@@ -177,10 +185,33 @@ export async function advanceToHeight(target: number): Promise<void> {
   }
 }
 
-/** Post a quest directly on chain; returns the new quest id. */
+/** Post a legacy v1 quest directly on chain; returns the new quest id. */
 export async function seedQuest(
   as: Identity,
   q: { title: string; spec: string; lease: number; review: number; deadline: number; rewardUgnot: number },
+): Promise<number> {
+  const id = (await legacyQuestCount()) + 1;
+  await callAs(as, {
+    messages: [
+      {
+        type: "/vm.m_call",
+        value: {
+          caller: await addressOf(as),
+          send: `${q.rewardUgnot}ugnot`,
+          pkg_path: LEGACY_REALM,
+          func: "Post",
+          args: [q.title, q.spec, String(q.lease), String(q.review), String(q.deadline)],
+        },
+      },
+    ],
+  });
+  return id;
+}
+
+/** Post a v2 slots quest on chain; returns the new quest id. */
+export async function seedSlotsQuest(
+  as: Identity,
+  q: { title: string; spec: string; slots: number; lease: number; review: number; deadline: number; rewardUgnot: number },
 ): Promise<number> {
   const id = (await questCount()) + 1;
   await callAs(as, {
@@ -191,8 +222,31 @@ export async function seedQuest(
           caller: await addressOf(as),
           send: `${q.rewardUgnot}ugnot`,
           pkg_path: REALM,
-          func: "Post",
-          args: [q.title, q.spec, String(q.lease), String(q.review), String(q.deadline)],
+          func: "PostSlots",
+          args: [q.title, q.spec, String(q.slots), String(q.lease), String(q.review), String(q.deadline)],
+        },
+      },
+    ],
+  });
+  return id;
+}
+
+/** Post a v2 contest on chain; returns the new quest id. */
+export async function seedContest(
+  as: Identity,
+  q: { title: string; spec: string; maxEntries: number; review: number; deadline: number; rewardUgnot: number },
+): Promise<number> {
+  const id = (await questCount()) + 1;
+  await callAs(as, {
+    messages: [
+      {
+        type: "/vm.m_call",
+        value: {
+          caller: await addressOf(as),
+          send: `${q.rewardUgnot}ugnot`,
+          pkg_path: REALM,
+          func: "PostContest",
+          args: [q.title, q.spec, String(q.maxEntries), String(q.review), String(q.deadline)],
         },
       },
     ],

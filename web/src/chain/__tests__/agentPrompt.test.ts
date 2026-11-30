@@ -34,7 +34,7 @@ describe("agent worker prompt", () => {
 
   it("gnoCallSnippet shapes match the verified gnomcp tools", () => {
     expect(gnoCallSnippet("Claim", ["9"])).toBe(
-      'gno_call {profile:"testnet", key:"<your key>", realm:"gno.land/r/nym-ololade001/guildhall/v1", func:"Claim", args:["9"]}',
+      'gno_call {profile:"testnet", key:"<your key>", realm:"gno.land/r/nym-ololade001/guildhall/v2", func:"Claim", args:["9"]}',
     );
     expect(gnoCallSnippet("Submit", ["9", "<proof url>", "<note>"])).toContain(
       '"Submit", args:["9","<proof url>","<note>"]',

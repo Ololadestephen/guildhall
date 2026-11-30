@@ -1,0 +1,226 @@
+// Guildhall v2 e2e against local gnodev (chain "dev"): slots and contest
+// quests through the real UI + injected window.adena signers.
+// Serial: one chain, shared board.
+
+import { expect, test, type Page } from "@playwright/test";
+import {
+  addressOf,
+  advanceToHeight,
+  balanceOf,
+  chainHeight,
+  seedContest,
+  seedQuest,
+  LEGACY_REALM,
+  REALM,
+} from "./chain";
+import { injectAdena } from "./adena";
+
+async function openQuest(page: Page, id: number) {
+  await page.goto(`/quests/${id}`);
+  await expect(page.locator(".quest-topline .pill")).toBeVisible({ timeout: 20_000 });
+}
+
+async function signAndConfirm(page: Page, { ack = false }: { ack?: boolean } = {}) {
+  const modal = page.locator(".modal");
+  if (ack) {
+    await modal.getByText("I’ve checked the quest and the amount.").click();
+  }
+  await modal.getByRole("button", { name: "Sign with Adena" }).click();
+  await expect(modal.getByRole("heading", { name: "Confirmed on chain" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await modal.getByRole("button", { name: "Done" }).click();
+}
+
+async function workerClaimAndSubmit(page: Page, id: number, proof: string) {
+  await openQuest(page, id);
+  await page.getByRole("button", { name: "Claim a slot" }).click();
+  await signAndConfirm(page);
+  await page.locator("#proof-url").fill(proof);
+  await page.locator("#proof-note").fill("e2e work");
+  await page.getByRole("button", { name: "Submit proof" }).click();
+  await signAndConfirm(page);
+}
+
+async function workerEnter(page: Page, id: number, proof: string) {
+  await openQuest(page, id);
+  await page.getByRole("link", { name: /Enter this contest/ }).click();
+  await page.locator("#proof-url").fill(proof);
+  await page.locator("#proof-note").fill("e2e entry");
+  await page.getByRole("button", { name: "File your entry" }).click();
+  await signAndConfirm(page);
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("(a) slots: two workers claim+submit; poster accepts one, rejects the other", async ({
+  browser,
+}) => {
+  // Post a 2-slot quest through the UI (kind toggle default = slots).
+  const ctxP = await browser.newContext();
+  const poster = await ctxP.newPage();
+  await injectAdena(poster, "poster");
+  await poster.goto("/post");
+  await expect(poster.locator(".cost-summary")).toContainText("GNOT", { timeout: 15_000 });
+  await poster.getByRole("radio", { name: /Several workers/ }).click();
+  await poster.locator("#post-title").fill("E2E two-slot quest");
+  await poster
+    .locator("#post-desc")
+    .fill("Two workers take a slot each; one gets accepted, the other rejected with a reason.");
+  await poster.locator("#post-reward").fill("10");
+  await poster.locator("#post-slots").fill("2");
+  await poster.locator("#post-ack").click();
+  await poster.getByRole("button", { name: /Post quest/ }).click();
+  const modal = poster.locator(".modal");
+  await modal.getByText("I’ve checked the quest and the amount.").click();
+  await modal.getByRole("button", { name: "Sign with Adena" }).click();
+  await poster.waitForURL(/\/quests\/\d+/, { timeout: 30_000 });
+  const id = Number(/\/quests\/(\d+)/.exec(poster.url())![1]);
+  await expect(poster.locator(".kind-badge.slots")).toHaveText("2 SLOTS");
+  await expect(poster.locator(".reward-panel")).toContainText("5");
+
+  // Two workers claim + submit through the UI.
+  const ctxA = await browser.newContext();
+  const ctxB = await browser.newContext();
+  const workerA = await ctxA.newPage();
+  const workerB = await ctxB.newPage();
+  await injectAdena(workerA, "workerA");
+  await injectAdena(workerB, "workerB");
+  await workerClaimAndSubmit(workerA, id, "https://example.com/slot-one");
+  await workerClaimAndSubmit(workerB, id, "https://example.com/slot-two");
+
+  const addrA = await addressOf("workerA");
+  const before = await balanceOf(addrA);
+
+  // Poster: accept slot 1, reject slot 2 with a reason.
+  await openQuest(poster, id);
+  const slotRows = poster.locator(".slot-row");
+  await expect(slotRows).toHaveCount(2);
+  await slotRows.nth(0).getByRole("button", { name: /Accept & pay/ }).click();
+  await signAndConfirm(poster, { ack: true });
+  await slotRows.nth(1).getByRole("button", { name: "Reject" }).click();
+  await poster.locator(".modal").locator("#reject-reason").fill("Proof link is a placeholder.");
+  await poster.locator(".modal").getByRole("button", { name: "Sign with Adena" }).click();
+  await expect(
+    poster.locator(".modal").getByRole("heading", { name: "Confirmed on chain" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await poster.locator(".modal").getByRole("button", { name: "Done" }).click();
+
+  // Slot 1 paid (workerA +5 GNOT share), slot 2 reopened as free.
+  await expect(poster.locator(".slot-row").nth(0).locator(".pill")).toHaveText("Paid", {
+    timeout: 15_000,
+  });
+  await expect(poster.locator(".slot-row").nth(1).locator(".pill")).toHaveText("Open", {
+    timeout: 15_000,
+  });
+  const after = await balanceOf(addrA);
+  expect(after - before).toBeGreaterThanOrEqual(5_000_000n);
+  expect(after - before).toBeLessThanOrEqual(5_000_000n + 1n);
+
+  await ctxA.close();
+  await ctxB.close();
+  await ctxP.close();
+});
+
+test("(b) contest: two entries, disqualify one, award the other", async ({ browser }) => {
+  // Post the contest through the UI (kind toggle).
+  const ctxP = await browser.newContext();
+  const poster = await ctxP.newPage();
+  await injectAdena(poster, "poster");
+  const h = await chainHeight();
+  await poster.goto("/post");
+  await expect(poster.locator(".cost-summary")).toContainText("GNOT", { timeout: 15_000 });
+  await poster.getByRole("radio", { name: /A contest/ }).click();
+  await poster.locator("#post-title").fill("E2E contest quest");
+  await poster
+    .locator("#post-desc")
+    .fill("Two entries come in; one is disqualified, the other takes the reward.");
+  await poster.locator("#post-reward").fill("7");
+  await poster.locator("#post-entries").fill("3");
+  await poster.locator(".advanced-timing summary").click();
+  await poster.locator("#post-deadline").fill(String(h + 300));
+  await poster.locator("#post-ack").click();
+  await poster.getByRole("button", { name: /Post quest/ }).click();
+  const modal = poster.locator(".modal");
+  await modal.getByText("I’ve checked the quest and the amount.").click();
+  await modal.getByRole("button", { name: "Sign with Adena" }).click();
+  await poster.waitForURL(/\/quests\/\d+/, { timeout: 30_000 });
+  const id = Number(/\/quests\/(\d+)/.exec(poster.url())![1]);
+  await expect(poster.locator(".kind-badge.contest")).toHaveText("CONTEST");
+
+  // Two entrants file through the UI.
+  const ctxA = await browser.newContext();
+  const ctxB = await browser.newContext();
+  const workerA = await ctxA.newPage();
+  const workerB = await ctxB.newPage();
+  await injectAdena(workerA, "workerA");
+  await injectAdena(workerB, "workerB");
+  await workerEnter(workerA, id, "https://example.com/entry-a");
+  await workerEnter(workerB, id, "https://example.com/entry-b");
+
+  const addrB = await addressOf("workerB");
+  const before = await balanceOf(addrB);
+
+  // Judging opens at the deadline — move the chain there.
+  await advanceToHeight(h + 300);
+
+  // Poster: disqualify entry 1, award entry 2.
+  await openQuest(poster, id);
+  await expect(poster.locator(".quest-topline .pill")).toHaveText("Judging", { timeout: 15_000 });
+  const rows = poster.locator(".slot-row");
+  await expect(rows).toHaveCount(2);
+  await rows.nth(0).getByRole("button", { name: "Disqualify" }).click();
+  await poster.locator(".modal").locator("#reject-reason").fill("Does not meet the brief.");
+  await poster.locator(".modal").getByRole("button", { name: "Sign with Adena" }).click();
+  await expect(
+    poster.locator(".modal").getByRole("heading", { name: "Confirmed on chain" }),
+  ).toBeVisible({ timeout: 30_000 });
+  await poster.locator(".modal").getByRole("button", { name: "Done" }).click();
+  await expect(rows.nth(0).locator(".pill")).toHaveText("Disqualified", { timeout: 15_000 });
+
+  await rows.nth(1).getByRole("button", { name: /Award the reward/ }).click();
+  await signAndConfirm(poster, { ack: true });
+  await expect(poster.locator(".quest-topline .pill")).toHaveText("Awarded", { timeout: 15_000 });
+  await expect(rows.nth(1).locator(".pill")).toHaveText("Winner");
+
+  const after = await balanceOf(addrB);
+  expect(after - before).toBeGreaterThanOrEqual(7_000_000n);
+
+  await ctxA.close();
+  await ctxB.close();
+  await ctxP.close();
+});
+
+test("(c) board shows kind badges + occupancy; legacy page keeps v1 actions", async ({ page }) => {
+  // Board: the quests posted above carry kind badges and occupancy.
+  await page.goto("/quests?status=all");
+  await expect(page.locator(".notice-grid .kind-badge.slots").first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.locator(".notice-grid .kind-badge.contest").first()).toBeVisible();
+  await expect(page.locator(".notice-grid").first()).toContainText("slots open");
+  await expect(page.locator(".notice-grid").first()).toContainText("entries");
+
+  // Legacy v1 page still renders and offers the v1 actions.
+  const h = await chainHeight();
+  const lid = await seedQuest("poster", {
+    title: "E2E legacy render",
+    spec: "A v1 quest to confirm the legacy page and actions still work.",
+    lease: 600,
+    review: 1200,
+    deadline: h + 20000,
+    rewardUgnot: 1_000_000,
+  });
+  await injectAdena(page, "poster");
+  await page.goto(`/v1/quests/${lid}`);
+  await expect(page.locator(".quest-topline .pill")).toHaveText("Open", { timeout: 20_000 });
+  await expect(page.locator(".kind-badge")).toContainText("LEGACY V1");
+  await expect(page.getByRole("button", { name: "Cancel & refund reward" })).toBeVisible();
+
+  // Board legacy section links to the v1 route.
+  await page.goto("/quests");
+  const legacy = page.locator(".legacy-board");
+  await expect(legacy.locator("summary")).toContainText("v1", { timeout: 20_000 });
+  await legacy.locator("summary").click();
+  await expect(legacy.getByRole("link").first()).toHaveAttribute("href", /\/v1\/quests\/\d+/);
+});

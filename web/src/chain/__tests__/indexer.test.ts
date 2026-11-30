@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchRealmTxs, gnoscanTxUrl, payoutTxFor, questIdFor, txAtHeight } from "../indexer";
 import indexerFixture from "../__fixtures__/indexer-txs.json";
-import { CHAIN_ID, REALM_PATH } from "../config";
+import { CHAIN_ID, LEGACY_REALM_PATH, REALM_PATH } from "../config";
 import type { RealmTx } from "../types";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -37,7 +37,8 @@ describe("questIdFor", () => {
 describe("fetchRealmTxs (real Onyx fixture)", () => {
   it("maps all 18 realm transactions to quests", async () => {
     stubIndexer(indexerFixture);
-    const txs = await fetchRealmTxs();
+    // The fixture was captured on the v1 realm — scope the query there.
+    const txs = await fetchRealmTxs(LEGACY_REALM_PATH);
     expect(txs).toHaveLength(18);
     // Every tx resolves a quest id (Post via QuestPosted event, rest via args[0])
     expect(txs.every((t) => t.questId !== null)).toBe(true);

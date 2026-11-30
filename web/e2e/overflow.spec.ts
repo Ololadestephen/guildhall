@@ -3,7 +3,7 @@
 // offenders — long mono lines inside grid/flex children).
 
 import { expect, test, type Page } from "@playwright/test";
-import { addressOf, chainHeight, seedQuest } from "./chain";
+import { addressOf, chainHeight, seedQuest, seedSlotsQuest, seedContest } from "./chain";
 
 async function expectNoHScroll(page: Page, route: string, w: number) {
   const m = await page.evaluate(() => {
@@ -25,16 +25,36 @@ async function expectNoHScroll(page: Page, route: string, w: number) {
 
 test("no horizontal overflow on any route", async ({ browser }) => {
   const h = await chainHeight();
-  const id = await seedQuest("poster", {
+  const id = await seedSlotsQuest("poster", {
     title: "E2E overflow check",
     spec: "Quest used for the horizontal-overflow layout test. Nothing to do.",
+    slots: 2,
+    lease: 600,
+    review: 1200,
+    deadline: h + 20000,
+    rewardUgnot: 2_000_000,
+  });
+  const cid = await seedContest("poster", {
+    title: "E2E overflow contest",
+    spec: "Contest used for the horizontal-overflow layout test. Nothing to do.",
+    maxEntries: 5,
+    review: 1200,
+    deadline: h + 20000,
+    rewardUgnot: 1_000_000,
+  });
+  const lid = await seedQuest("poster", {
+    title: "E2E overflow legacy",
+    spec: "Legacy quest used for the horizontal-overflow layout test.",
     lease: 600,
     review: 1200,
     deadline: h + 20000,
     rewardUgnot: 1_000_000,
   });
   const worker = await addressOf("workerA");
-  const routes = ["/", "/quests", `/quests/${id}`, "/post", "/me", `/workers/${worker}`, "/about", "/agents"];
+  const routes = [
+    "/", "/quests", `/quests/${id}`, `/quests/${cid}`, `/v1/quests/${lid}`,
+    "/post", "/me", `/workers/${worker}`, "/about", "/agents",
+  ];
 
   for (const w of [390, 1440]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, hasTouch: w === 390 });

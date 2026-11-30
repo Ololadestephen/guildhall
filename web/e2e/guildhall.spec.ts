@@ -1,6 +1,8 @@
 // Guildhall e2e against local gnodev (chain "dev"), driven through the real
 // UI + an injected window.adena that signs with funded test mnemonics.
-// Specs map to the W3 list (a)–(h). Serial: one chain, shared quest board.
+// Specs map to the W3 list (a)–(j). Serial: one chain, shared quest board.
+// Since the v2 migration, seeds land on the legacy v1 realm and quests open
+// at /v1/quests/:id; test (a) posts through the UI, which targets v2.
 
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -10,14 +12,16 @@ import {
   callAs,
   chainHeight,
   seedQuest,
-  REALM,
+  LEGACY_REALM,
 } from "./chain";
 import { injectAdena } from "./adena";
 
 const FEE = 1_000_000n;
 
+// This file seeds and drives the legacy v1 realm — its quest page lives at
+// /v1/quests/:id. The v2 realm flows are in guildhall-v2.spec.ts.
 async function openQuest(page: Page, id: number) {
-  await page.goto(`/quests/${id}`);
+  await page.goto(`/v1/quests/${id}`);
   await expect(page.locator(".quest-topline .pill")).toBeVisible({ timeout: 20_000 });
 }
 
@@ -145,7 +149,7 @@ test("(c) worker claims the payout automatically after the review window", async
     messages: [
       {
         type: "/vm.m_call",
-        value: { caller: workerAddr, send: "", pkg_path: REALM, func: "Claim", args: [String(id)] },
+        value: { caller: workerAddr, send: "", pkg_path: LEGACY_REALM, func: "Claim", args: [String(id)] },
       },
     ],
   });
@@ -156,7 +160,7 @@ test("(c) worker claims the payout automatically after the review window", async
         value: {
           caller: workerAddr,
           send: "",
-          pkg_path: REALM,
+          pkg_path: LEGACY_REALM,
           func: "Submit",
           args: [String(id), "https://example.com/auto", "e2e"],
         },
@@ -204,7 +208,7 @@ test("(d) stale claim: second claimant sees the fresh-state error, no tx sent", 
         value: {
           caller: await addressOf("workerA"),
           send: "",
-          pkg_path: REALM,
+          pkg_path: LEGACY_REALM,
           func: "Claim",
           args: [String(id)],
         },
@@ -285,7 +289,7 @@ test("(g) poster rejects with a reason → quest reopens, worker cleared", async
     messages: [
       {
         type: "/vm.m_call",
-        value: { caller: workerAddr, send: "", pkg_path: REALM, func: "Claim", args: [String(id)] },
+        value: { caller: workerAddr, send: "", pkg_path: LEGACY_REALM, func: "Claim", args: [String(id)] },
       },
     ],
   });
@@ -296,7 +300,7 @@ test("(g) poster rejects with a reason → quest reopens, worker cleared", async
         value: {
           caller: workerAddr,
           send: "",
-          pkg_path: REALM,
+          pkg_path: LEGACY_REALM,
           func: "Submit",
           args: [String(id), "https://example.com/reject-me", "attempt one"],
         },
@@ -364,7 +368,7 @@ test("(i) Adena injected late → connect dialog offers Connect, not install", a
 
   // The real extension lands after page scripts; the app must keep looking.
   await injectAdena(page, "poster", { delayMs: 1500 });
-  await page.goto(`/quests/${id}`);
+  await page.goto(`/v1/quests/${id}`);
   await page.getByRole("button", { name: "Connect to claim" }).click();
   const modal = page.locator(".modal");
   await expect(modal.getByRole("heading", { name: "Connect a wallet" })).toBeVisible();
