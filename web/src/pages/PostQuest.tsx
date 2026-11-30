@@ -19,12 +19,13 @@ import {
   byteLen,
 } from "../chain/rules";
 import { CHAIN_NAME } from "../chain/config";
+import { MaxEntries, MaxSlots } from "../chain/rulesV2";
 import { Icon } from "../components/icons";
 import { NotConnectedBanner } from "../components/common";
 import { StatusPill } from "../components/common";
 import { ContractStatus } from "../chain/rules";
 import { TransactionDialog, type TxRequest } from "../components/TransactionDialog";
-import { buildPost } from "../wallet/tx";
+import { buildPostContest, buildPostSlots } from "../wallet/tx";
 
 // Headroom the poster needs on top of the reward for the network fee
 // (spec: warn when reward > balance - 1 GNOT).
@@ -42,10 +43,15 @@ function loadDraft(): Draft {
   return DEFAULTS;
 }
 
+type QuestKind = "slots" | "contest";
+
 interface Draft {
+  kind: QuestKind;
   title: string;
   spec: string;
   reward: string;
+  slots: string;
+  maxEntries: string;
   lease: string;
   review: string;
   deadline: string;
@@ -53,9 +59,12 @@ interface Draft {
 }
 
 const DEFAULTS: Draft = {
+  kind: "slots",
   title: "",
   spec: "",
   reward: "",
+  slots: "1",
+  maxEntries: "5",
   lease: "600",
   review: "1200",
   deadline: "",
@@ -93,8 +102,10 @@ export function PostQuest() {
       : d.deadline.trim() === ""
         ? defaultDeadline
         : null;
-    return { rewardUgnot, lease, review, deadline };
-  }, [d.reward, d.lease, d.review, d.deadline, defaultDeadline]);
+    const slots = /^\d+$/.test(d.slots) ? Number(d.slots) : null;
+    const maxEntries = /^\d+$/.test(d.maxEntries) ? Number(d.maxEntries) : null;
+    return { rewardUgnot, lease, review, deadline, slots, maxEntries };
+  }, [d.reward, d.slots, d.maxEntries, d.lease, d.review, d.deadline, defaultDeadline]);
 
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
@@ -107,6 +118,25 @@ export function PostQuest() {
     if (d.reward.trim() === "") e.reward = "Set a reward.";
     else if (parsed.rewardUgnot == null) e.reward = "Use a positive GNOT amount, up to 6 decimals.";
     else if (parsed.rewardUgnot <= 0n) e.reward = "The reward must be positive.";
+    if (d.kind === "slots") {
+      if (parsed.slots == null || parsed.slots < 1 || parsed.slots > MaxSlots)
+        e.slots = `Between 1 and ${MaxSlots} slots.`;
+      else if (
+        parsed.rewardUgnot != null &&
+        parsed.rewardUgnot > 0n &&
+        parsed.rewardUgnot % BigInt(parsed.slots) !== 0n
+      )
+        e.reward = `The reward must split evenly across ${parsed.slots} slots.`;
+    } else {
+      if (parsed.maxEntries == null || parsed.maxEntries < 1 || parsed.maxEntries > MaxEntries)
+        e.maxEntries = `Between 1 and ${MaxEntries} entries.`;
+      else if (
+        parsed.rewardUgnot != null &&
+        parsed.rewardUgnot > 0n &&
+        parsed.rewardUgnot < BigInt(parsed.maxEntries)
+      )
+        e.reward = `At least 1 ugnot per possible entry — ${parsed.maxEntries} entries needs ${parsed.maxEntries} ugnot minimum.`;
+    }
     if (parsed.lease == null) e.lease = "A whole number of blocks.";
     else if (parsed.lease < BigInt(MinBlocks) || parsed.lease > BigInt(MaxBlocks))
       e.lease = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
@@ -118,9 +148,15 @@ export function PostQuest() {
         d.deadline.trim() === ""
           ? "Still reading the current height — try again in a moment."
           : "A whole block height.";
-    else if (parsed.lease != null && parsed.deadline <= h + parsed.lease)
+    else if (d.kind === "slots" && parsed.lease != null && parsed.deadline <= h + parsed.lease)
       e.deadline = "Must be beyond the current height plus the lease.";
-    if (!d.ack) e.ack = "Required — the reward is locked once posted.";
+    else if (d.kind === "contest" && parsed.deadline <= h + BigInt(MinBlocks))
+      e.deadline = `Must be at least ${MinBlocks} blocks beyond the current height.`;
+    if (!d.ack)
+      e.ack =
+        d.kind === "contest"
+          ? "Required — the reward is locked once posted."
+          : "Required — the reward is locked once posted.";
     if (
       wallet.ready &&
       wallet.balance != null &&
@@ -139,16 +175,38 @@ export function PostQuest() {
   const set = (k: keyof Draft, v: string | boolean) => setD((p) => ({ ...p, [k]: v }));
 
   const openPost = () => {
-    const { rewardUgnot, lease, review, deadline } = parsed;
-    if (rewardUgnot == null || lease == null || review == null || deadline == null) return;
+    const { rewardUgnot, lease, review, deadline, slots, maxEntries } = parsed;
+    if (rewardUgnot == null || review == null || deadline == null) return;
+    if (d.kind === "slots" && (lease == null || slots == null)) return;
+    if (d.kind === "contest" && maxEntries == null) return;
     const title = d.title.trim();
     const spec = d.spec;
     setTxReq({
-      title: "Post quest",
-      detail: `Sends ${formatGNOT(rewardUgnot)} GNOT with the call — the realm locks it until the quest is paid or returned.`,
+      title: d.kind === "contest" ? "Post contest" : "Post quest",
+      detail:
+        d.kind === "contest"
+          ? `Sends ${formatGNOT(rewardUgnot)} GNOT with the call — locked until a winner is awarded or the reward splits among valid entries.`
+          : `Sends ${formatGNOT(rewardUgnot)} GNOT with the call — ${slots} equal share${slots === 1 ? "" : "s"} of ${formatGNOT(rewardUgnot / BigInt(slots ?? 1))} GNOT each, locked until paid or returned.`,
       amount: rewardUgnot,
       build: (caller) =>
-        buildPost(caller, { title, spec, leaseBlocks: lease, reviewBlocks: review, deadline, rewardUgnot }),
+        d.kind === "contest"
+          ? buildPostContest(caller, {
+              title,
+              spec,
+              maxEntries: BigInt(maxEntries ?? 1),
+              reviewBlocks: review,
+              deadline,
+              rewardUgnot,
+            })
+          : buildPostSlots(caller, {
+              title,
+              spec,
+              slots: BigInt(slots ?? 1),
+              leaseBlocks: lease ?? 0n,
+              reviewBlocks: review,
+              deadline,
+              rewardUgnot,
+            }),
       recheck: async () => {
         const ct = await fetchChainTime();
         if (deadline <= ct.height) return "The deadline block already passed — bump it and try again.";
@@ -229,6 +287,31 @@ export function PostQuest() {
             <h3>
               <span>01</span>Describe the work
             </h3>
+            <div className="kind-toggle" role="radiogroup" aria-label="Quest kind">
+              <button
+                type="button"
+                className={`tab ${d.kind === "slots" ? "active" : ""}`}
+                role="radio"
+                aria-checked={d.kind === "slots"}
+                onClick={() => set("kind", "slots")}
+              >
+                Several workers — slots
+              </button>
+              <button
+                type="button"
+                className={`tab ${d.kind === "contest" ? "active" : ""}`}
+                role="radio"
+                aria-checked={d.kind === "contest"}
+                onClick={() => set("kind", "contest")}
+              >
+                A contest — one winner
+              </button>
+            </div>
+            <p className="help" style={{ marginTop: -4, marginBottom: 18 }}>
+              {d.kind === "slots"
+                ? "The reward divides into equal shares — each accepted slot earns one."
+                : "One reward, one winner — or an equal split if you let the judging window lapse."}
+            </p>
             <div className="form-group">
               <label htmlFor="post-title">Quest title</label>
               <input
@@ -306,13 +389,64 @@ export function PostQuest() {
                   </p>
                 ) : null}
               </div>
-              <div className="form-group">
-                <label htmlFor="post-network">Network</label>
-                <input id="post-network" className="input" value={CHAIN_NAME} readOnly />
-              </div>
+              {d.kind === "slots" ? (
+                <div className="form-group">
+                  <label htmlFor="post-slots">Worker slots</label>
+                  <div className="amount-field">
+                    <input
+                      id="post-slots"
+                      name="slots"
+                      className="input"
+                      inputMode="numeric"
+                      value={d.slots}
+                      onChange={(e) => set("slots", e.target.value)}
+                      aria-describedby="post-slots-help post-slots-err"
+                      aria-invalid={!!show("slots")}
+                    />
+                    <span className="mono">slots</span>
+                  </div>
+                  <p className="help" id="post-slots-help">
+                    1–{MaxSlots}. Each share pays{" "}
+                    {parsed.rewardUgnot != null && parsed.slots != null && parsed.slots > 0
+                      ? `${formatGNOT(parsed.rewardUgnot / BigInt(parsed.slots))} GNOT`
+                      : "—"}
+                    .
+                  </p>
+                  {show("slots") ? (
+                    <p className="help" id="post-slots-err" role="alert" style={{ color: "var(--red)" }}>
+                      {errors.slots}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="form-group">
+                  <label htmlFor="post-entries">Max entries</label>
+                  <div className="amount-field">
+                    <input
+                      id="post-entries"
+                      name="maxEntries"
+                      className="input"
+                      inputMode="numeric"
+                      value={d.maxEntries}
+                      onChange={(e) => set("maxEntries", e.target.value)}
+                      aria-describedby="post-entries-help post-entries-err"
+                      aria-invalid={!!show("maxEntries")}
+                    />
+                    <span className="mono">entries</span>
+                  </div>
+                  <p className="help" id="post-entries-help">
+                    1–{MaxEntries}. At least 1 ugnot per possible entry.
+                  </p>
+                  {show("maxEntries") ? (
+                    <p className="help" id="post-entries-err" role="alert" style={{ color: "var(--red)" }}>
+                      {errors.maxEntries}
+                    </p>
+                  ) : null}
+                </div>
+              )}
             </div>
             <div className="form-group">
-              <label htmlFor="post-review">Review window</label>
+              <label htmlFor="post-review">{d.kind === "contest" ? "Judging window" : "Review window"}</label>
               <div className="amount-field">
                 <input
                   id="post-review"
@@ -327,7 +461,9 @@ export function PostQuest() {
                 <span className="mono">blocks</span>
               </div>
               <p className="help" id="post-review-help">
-                How long the poster gets to review a submission (
+                {d.kind === "contest"
+                  ? "How long you get to pick a winner after the deadline ("
+                  : "How long the poster gets to review a submission ("}
                 {parsed.review != null
                   ? `~${Math.max(1, Math.round((Number(parsed.review) * clock.blockSeconds) / 60))} min`
                   : "—"}
@@ -348,6 +484,7 @@ export function PostQuest() {
                 Advanced timing <Icon name="chevron" />
               </summary>
               <div className="two-cols" style={{ marginTop: 14 }}>
+                {d.kind === "contest" ? null : (
                 <div className="form-group">
                   <label htmlFor="post-lease">Claim lease</label>
                   <div className="amount-field">
@@ -376,6 +513,7 @@ export function PostQuest() {
                     </p>
                   ) : null}
                 </div>
+                )}
                 <div className="form-group">
                   <label htmlFor="post-deadline">Quest deadline</label>
                   <div className="amount-field">
@@ -406,12 +544,21 @@ export function PostQuest() {
             </details>
             <div className="callout" style={{ marginTop: 10 }}>
               <Icon name="hourglass" />
-              <p>
-                <strong>Review on time. Or the worker can claim.</strong>
-                <br />A submission starts the realm’s review window. Reject before that deadline —
-                after it, the worker can claim the payout. Accept stays possible at any time. No
-                refunds after submission.
-              </p>
+              {d.kind === "contest" ? (
+                <p>
+                  <strong>Pick a winner inside the judging window.</strong>
+                  <br />
+                  If you don’t pick a winner within the judging window after the deadline, the
+                  reward is split equally among valid entries; any leftover ugnot returns to you.
+                </p>
+              ) : (
+                <p>
+                  <strong>Review on time. Or the worker can claim.</strong>
+                  <br />A submission starts the realm’s review window. Reject before that deadline —
+                  after it, the worker can claim the payout. Accept stays possible at any time. No
+                  refunds after submission.
+                </p>
+              )}
             </div>
           </section>
           <section className="form-section">
@@ -425,8 +572,9 @@ export function PostQuest() {
                 aria-describedby="post-ack-err"
               />
               <span>
-                I understand that the GNOT is locked in the realm, and I cannot refund the reward
-                after a worker submits proof.
+                {d.kind === "contest"
+                  ? "I understand the GNOT is locked in the realm, and if I don’t award a winner in time it splits among valid entries."
+                  : "I understand that the GNOT is locked in the realm, and I cannot refund the reward after a worker submits proof."}
               </span>
             </label>
             {show("ack") ? (
@@ -469,7 +617,9 @@ export function PostQuest() {
           </div>
           <div className="notice">
             <div className="notice-top">
-              <span className="eyebrow">NEW QUEST</span>
+              <span className="eyebrow">
+                NEW QUEST <span className={`mono kind-badge ${d.kind}`}>{d.kind === "slots" ? "SLOTS" : "CONTEST"}</span>
+              </span>
               <div className="reward">
                 <span>{d.reward || "—"}</span>
                 <small>GNOT</small>
