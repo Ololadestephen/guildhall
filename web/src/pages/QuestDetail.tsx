@@ -1,6 +1,6 @@
-// Quest detail: journey rail, work/spec, proof, activity timeline with
-// verified tx links, reward panel with eligibility-derived action (disabled —
-// wallet lands in the write milestone).
+// Legacy v1 quest detail (/v1/q/:id) — reads and writes the v1 realm
+// (gno.land/r/nym-ololade001/guildhall/v1) which stays live. The current
+// realm's quest page is QuestDetailV2.
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -34,8 +34,13 @@ import {
   statusAt,
 } from "../chain/rules";
 import { fetchChainTime } from "../chain/height";
-import { CHAIN_NAME } from "../chain/config";
-import { gnoCallSnippet, questAgentPrompt } from "../chain/agentPrompt";
+import { CHAIN_NAME, LEGACY_REALM_PATH } from "../chain/config";
+import {
+  gnoCallSnippet,
+  questAgentPrompt,
+  LEGACY_BOARD_LINE,
+  LEGACY_WORKER_PROMPT,
+} from "../chain/agentPrompt";
 import { formatGNOT } from "../chain/amount";
 import type { QuestView, RealmTx } from "../chain/types";
 import { Icon } from "../components/icons";
@@ -115,11 +120,15 @@ function AgentCard({ quest, st, h }: { quest: QuestView; st: ContractStatus; h: 
       {workable ? (
         <>
           <p>Give your agent this prompt, or wire the calls yourself:</p>
-          <CodeBlock code={questAgentPrompt(quest.id)} label="Copy prompt" wrap />
+          <CodeBlock
+            code={questAgentPrompt(quest.id, LEGACY_WORKER_PROMPT, LEGACY_BOARD_LINE)}
+            label="Copy prompt"
+            wrap
+          />
           <div className="agent-calls mono">
-            <code>{gnoCallSnippet("Claim", [String(quest.id)])}</code>
-            <code>{gnoCallSnippet("Submit", [String(quest.id), "<proof url>", "<note>"])}</code>
-            <code>{gnoCallSnippet("ClaimPayout", [String(quest.id)])}</code>
+            <code>{gnoCallSnippet("Claim", [String(quest.id)], LEGACY_REALM_PATH)}</code>
+            <code>{gnoCallSnippet("Submit", [String(quest.id), "<proof url>", "<note>"], LEGACY_REALM_PATH)}</code>
+            <code>{gnoCallSnippet("ClaimPayout", [String(quest.id)], LEGACY_REALM_PATH)}</code>
           </div>
         </>
       ) : (
@@ -283,7 +292,7 @@ function Actions({
   return null;
 }
 
-export function QuestDetail() {
+export function LegacyQuestDetail() {
   const { id: raw = "" } = useParams();
   const valid = isQuestIdParam(raw);
   const id = valid ? Number(raw) : -1;
@@ -298,8 +307,8 @@ export function QuestDetail() {
     8000,
   );
   const { state: txState, refresh: refreshTxs } = useChainQuery<RealmTx[]>(
-    "txs",
-    fetchRealmTxs,
+    "txs:v1",
+    () => fetchRealmTxs(LEGACY_REALM_PATH),
     30000,
   );
 
@@ -352,7 +361,7 @@ export function QuestDetail() {
         claim: {
           title: "Claim this quest",
           detail: `Reserves the notice for you for ${String(quest.leaseBlocks)} blocks (${estMinutes(quest.leaseBlocks, clock.blockSeconds)}). Submit your proof before the lease ends.`,
-          build: (caller) => buildClaim(caller, BigInt(qid)),
+          build: (caller) => buildClaim(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) => {
             const why = claimBlockReason(q, hh, me);
             if (why === "quest is not open") return "Someone else claimed it first — the board has been refreshed.";
@@ -362,7 +371,7 @@ export function QuestDetail() {
         submit: {
           title: "Submit proof",
           detail: "The proof URL and note are recorded on the realm. Once submitted, the poster cannot refund the reward.",
-          build: (caller) => buildSubmit(caller, BigInt(qid), proofURL.trim(), proofNote),
+          build: (caller) => buildSubmit(caller, BigInt(qid), proofURL.trim(), proofNote, LEGACY_REALM_PATH),
           validate: () => {
             const url = proofURL.trim();
             if (!/^https?:\/\//.test(url)) return "Proof must be an http:// or https:// URL.";
@@ -380,7 +389,7 @@ export function QuestDetail() {
           detail: "Releases the locked reward to the worker. This cannot be undone.",
           amount: quest.reward,
           recipient: quest.worker || undefined,
-          build: (caller) => buildAccept(caller, BigInt(qid)),
+          build: (caller) => buildAccept(caller, BigInt(qid), undefined, LEGACY_REALM_PATH),
           recheck: recheck((q) =>
             canAccept(q, me) ? null : "The quest is no longer awaiting your review.",
           ),
@@ -409,7 +418,7 @@ export function QuestDetail() {
             if (byteLen(r) > MaxNote) return `The reason is over ${MaxNote} bytes.`;
             return null;
           },
-          build: (caller) => buildReject(caller, BigInt(qid), rejectReason.trim()),
+          build: (caller) => buildReject(caller, BigInt(qid), rejectReason.trim(), undefined, LEGACY_REALM_PATH),
           recheck: recheck((q, hh) =>
             canReject(q, hh, me) ? null : "The review window has closed or the quest changed.",
           ),
@@ -419,7 +428,7 @@ export function QuestDetail() {
           detail: "The review window has ended without a review — the realm releases the reward to you.",
           amount: quest.reward,
           recipient: me || undefined,
-          build: (caller) => buildClaimPayout(caller, BigInt(qid)),
+          build: (caller) => buildClaimPayout(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) =>
             canClaimPayout(q, hh, me)
               ? null
@@ -430,7 +439,7 @@ export function QuestDetail() {
           title: "Refund reward",
           detail: `The deadline passed with nothing submitted. Returns ${formatGNOT(quest.reward)} GNOT to you.`,
           amount: quest.reward,
-          build: (caller) => buildRefund(caller, BigInt(qid)),
+          build: (caller) => buildRefund(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) =>
             canRefund(q, hh, me) ? null : "The quest changed — a refund isn’t available right now.",
           ),
@@ -439,7 +448,7 @@ export function QuestDetail() {
           title: "Cancel & refund",
           detail: `Removes the notice and returns ${formatGNOT(quest.reward)} GNOT to you. Possible while the quest is open.`,
           amount: quest.reward,
-          build: (caller) => buildCancel(caller, BigInt(qid)),
+          build: (caller) => buildCancel(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) =>
             canCancel(q, hh, me) ? null : "The quest is no longer open — it can’t be cancelled.",
           ),
@@ -497,7 +506,7 @@ export function QuestDetail() {
       <div className="breadcrumb">
         <Link to="/quests">Quest board</Link>
         <Icon name="chevron" />
-        <span className="mono">q/{id}</span>
+        <span className="mono">v1 · q/{id}</span>
       </div>
       {state.kind === "loading" ? (
         <>
@@ -541,6 +550,7 @@ export function QuestDetail() {
               <div className="quest-topline">
                 <StatusPill status={st} />
                 <span className="mono">QUEST {String(quest.id).padStart(3, "0")}</span>
+                <span className="mono kind-badge">LEGACY V1</span>
               </div>
               <h1>{quest.title}</h1>
               <p>
@@ -784,7 +794,7 @@ export function QuestDetail() {
                       View payout transaction <Icon name="external" />
                     </a>
                   ) : (
-                    <a className="text-link" href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
+                    <a className="text-link" href={gnoscanRealmUrl(LEGACY_REALM_PATH)} target="_blank" rel="noopener noreferrer">
                       Open realm on Gnoscan <Icon name="external" />
                     </a>
                   )}

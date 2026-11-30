@@ -9,7 +9,8 @@ import { Landing } from "./pages/Landing";
 // Route-level code splitting: the landing page stays in the entry chunk;
 // everything else loads on demand so first paint doesn't pay for it.
 const Board = lazy(() => import("./pages/Board").then((m) => ({ default: m.Board })));
-const QuestDetail = lazy(() => import("./pages/QuestDetail").then((m) => ({ default: m.QuestDetail })));
+const QuestDetail = lazy(() => import("./pages/QuestDetailV2").then((m) => ({ default: m.QuestDetailV2 })));
+const LegacyQuestDetail = lazy(() => import("./pages/QuestDetail").then((m) => ({ default: m.LegacyQuestDetail })));
 const PostQuest = lazy(() => import("./pages/PostQuest").then((m) => ({ default: m.PostQuest })));
 const WorkerLedger = lazy(() => import("./pages/WorkerLedger").then((m) => ({ default: m.WorkerLedger })));
 const Me = lazy(() => import("./pages/Me").then((m) => ({ default: m.Me })));
@@ -42,6 +43,7 @@ export default function App() {
                   <Route path="/" element={<Landing />} />
                   <Route path="/quests" element={<Board />} />
                   <Route path="/quests/:id" element={<QuestDetail />} />
+                  <Route path="/v1/quests/:id" element={<LegacyQuestDetail />} />
                   <Route path="/post" element={<PostQuest />} />
                   <Route path="/workers/:address" element={<WorkerLedger />} />
                   <Route path="/me" element={<Me />} />

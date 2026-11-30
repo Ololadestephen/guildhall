@@ -4,31 +4,37 @@
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
-import { fetchAllQuests } from "../chain/store";
-import { ContractStatus, statusAt } from "../chain/rules";
-import { NoticeCard } from "../components/NoticeCard";
+import { fetchAllQuests, fetchAllQuestsV2 } from "../chain/store";
+import { NoticeCard, NoticeCardV2 } from "../components/NoticeCard";
 import { Icon } from "../components/icons";
 import CountUp from "../components/reactbits/CountUp";
 import { GnotCountUp } from "../components/GnotCountUp";
 import { QuestSkeleton, ReadError, StateBox, StaleNote } from "../components/common";
 import { useChainClock } from "../app/chainTime";
 import { useWallet } from "../app/wallet";
-import type { QuestView } from "../chain/types";
+import type { QuestViewV2 } from "../chain/types";
 
-const TABS: { key: string; label: string; match: (s: ContractStatus) => boolean }[] = [
-  { key: "open", label: "Open", match: (s) => s === ContractStatus.Open },
-  { key: "claimed", label: "Claimed", match: (s) => s === ContractStatus.Claimed },
-  { key: "submitted", label: "In review", match: (s) => s === ContractStatus.Submitted },
-  { key: "paid", label: "Paid", match: (s) => s === ContractStatus.Paid },
+// v2 phases: slots open|in progress|done|closed, contest open|judging|
+// unsettled|awarded|split|refunded|cancelled.
+const WORKING = new Set(["in progress", "judging", "unsettled"]);
+const TABS: { key: string; label: string; match: (phase: string) => boolean }[] = [
+  { key: "open", label: "Open", match: (p) => p === "open" },
+  { key: "working", label: "In progress", match: (p) => WORKING.has(p) },
+  { key: "settled", label: "Settled", match: (p) => p !== "open" && !WORKING.has(p) },
   { key: "all", label: "All", match: () => true },
 ];
 
-function haystack(q: QuestView): string {
-  return `${q.title} ${q.spec} ${q.poster} ${q.worker}`.toLowerCase();
+function haystack(q: QuestViewV2): string {
+  const who =
+    q.kind === "slots"
+      ? q.slots.map((s) => s.worker).join(" ")
+      : q.entries.map((e) => e.worker).join(" ");
+  return `${q.title} ${q.spec} ${q.poster} ${who}`.toLowerCase();
 }
 
 export function Board() {
-  const { state, refresh } = useChainQuery("board", fetchAllQuests, 8000);
+  const { state, refresh } = useChainQuery("board", fetchAllQuestsV2, 8000);
+  const { state: legacy } = useChainQuery("board:v1", fetchAllQuests, 30000);
   const clock = useChainClock();
   const wallet = useWallet();
   const [params, setParams] = useSearchParams();
@@ -41,18 +47,17 @@ export function Board() {
     const counts = new Map<string, number>();
     for (const t of TABS) counts.set(t.key, 0);
     for (const q of quests) {
-      const st = statusAt(q, h);
       for (const t of TABS) {
-        if (t.key !== "all" && t.match(st)) counts.set(t.key, (counts.get(t.key) ?? 0) + 1);
+        if (t.key !== "all" && t.match(q.phase)) counts.set(t.key, (counts.get(t.key) ?? 0) + 1);
       }
       counts.set("all", quests.length);
     }
     const tab = TABS.find((t) => t.key === filter) ?? TABS[0];
     const shown = quests.filter(
-      (q) => tab.match(statusAt(q, h)) && haystack(q).includes(search.toLowerCase()),
+      (q) => tab.match(q.phase) && haystack(q).includes(search.toLowerCase()),
     );
     return { counts, shown };
-  }, [state, h, filter, search]);
+  }, [state, filter, search]);
 
   const setParam = (k: string, v: string) => {
     const next = new URLSearchParams(params);
@@ -63,8 +68,8 @@ export function Board() {
 
   const openCount = counts.get("open") ?? 0;
   const openSum = (state.kind === "ok" ? state.data.quests : [])
-    .filter((q) => statusAt(q, h) === ContractStatus.Open)
-    .reduce((n, q) => n + q.reward, 0n);
+    .filter((q) => q.phase === "open")
+    .reduce((n, q) => n + (q.kind === "slots" ? q.total : q.reward), 0n);
 
   return (
     <main id="main" className="wrap">
@@ -131,7 +136,7 @@ export function Board() {
             ) : state.kind === "error" ? (
               <ReadError message={state.message} onRetry={refresh} />
             ) : shown.length ? (
-              shown.map((q) => <NoticeCard key={String(q.id)} quest={q} height={h} />)
+              shown.map((q) => <NoticeCardV2 key={String(q.id)} quest={q} />)
             ) : search || filter !== "open" ? (
               <StateBox
                 icon="search"
@@ -164,6 +169,18 @@ export function Board() {
               : "Reading from Onyx…"}
           </p>
           {state.kind === "ok" && state.stale ? <StaleNote /> : null}
+          {legacy.kind === "ok" && legacy.data.quests.length > 0 ? (
+            <details className="legacy-board">
+              <summary>
+                Earlier quests <span className="mono">v1 · {legacy.data.quests.length}</span>
+              </summary>
+              <div className="notice-grid">
+                {[...legacy.data.quests].reverse().map((q) => (
+                  <NoticeCard key={`v1-${String(q.id)}`} quest={q} height={h} legacy />
+                ))}
+              </div>
+            </details>
+          ) : null}
         </section>
         <aside>
           <div className="side-note">
