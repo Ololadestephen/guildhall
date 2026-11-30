@@ -2,17 +2,17 @@
 
 import { Link } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
-import { fetchAllQuests } from "../chain/store";
+import { fetchAllQuests, fetchAllQuestsV2 } from "../chain/store";
 import { ContractStatus, statusAt } from "../chain/rules";
 import { formatGNOT } from "../chain/amount";
 import { AGENT_ADDRESS } from "../chain/config";
 import { gnoscanRealmUrl } from "../chain/indexer";
-import type { QuestView } from "../chain/types";
+import type { QuestViewV2 } from "../chain/types";
 import { Icon, Logo } from "../components/icons";
 import FadeContent from "../components/reactbits/FadeContent";
 import Magnet from "../components/reactbits/Magnet";
 import { CountUpOnce, GnotCountUp } from "../components/GnotCountUp";
-import { NoticeCard } from "../components/NoticeCard";
+import { NoticeCardV2 } from "../components/NoticeCard";
 import { QuestSkeleton } from "../components/common";
 import { useChainClock } from "../app/chainTime";
 
@@ -25,18 +25,36 @@ const AGENT_RUNS: { id: number; seconds: number }[] = [
 ];
 
 export function Landing() {
-  const { state, refresh } = useChainQuery("board", fetchAllQuests, 8000);
+  const { state, refresh } = useChainQuery("board", fetchAllQuestsV2, 8000);
+  // Legacy v1 realm stays live — its numbers fold into the hero stats and
+  // the recorded-run lookups.
+  const { state: legacy } = useChainQuery("board:v1", fetchAllQuests, 30000);
   const clock = useChainClock();
   const h = clock.sample?.height ?? 0n;
   const finePointer = window.matchMedia?.("(pointer: fine)").matches ?? false;
   const quests = state.kind === "ok" ? state.data.quests : [];
-  const open = quests.filter((q) => statusAt(q, h) === ContractStatus.Open);
-  const paid = quests.filter((q) => statusAt(q, h) === ContractStatus.Paid);
-  const paidSum = state.kind === "ok" ? state.data.totals.paid : 0n;
-  const openSum = open.reduce((n, q) => n + q.reward, 0n);
-  const agentPaid = paid.filter((q) => q.worker === AGENT_ADDRESS);
-  const agentEarned = agentPaid.reduce((n, q) => n + q.reward, 0n);
-  const slugify = quests.find((q) => q.title.toLowerCase().includes("slugify"));
+  const legacyQuests = legacy.kind === "ok" ? legacy.data.quests : [];
+  const open = quests.filter((q) => q.phase === "open");
+  const paidV2 = quests.filter(
+    (q) => q.phase === "done" || q.phase === "awarded" || q.phase === "split",
+  );
+  const paidV1 = legacyQuests.filter((q) => statusAt(q, h) === ContractStatus.Paid);
+  const paidCount = paidV2.length + paidV1.length;
+  const paidSum =
+    (state.kind === "ok" ? state.data.totals.paid : 0n) +
+    (legacy.kind === "ok" ? legacy.data.totals.paid : 0n);
+  const openSum = open.reduce((n, q) => n + (q.kind === "slots" ? q.total : q.reward), 0n);
+  const agentPaidV1 = paidV1.filter((q) => q.worker === AGENT_ADDRESS);
+  const agentPaidSlots = quests
+    .filter((q): q is Extract<QuestViewV2, { kind: "slots" }> => q.kind === "slots")
+    .flatMap((q) => q.slots.filter((s) => s.status === "paid" && s.worker === AGENT_ADDRESS)
+      .map((s) => ({ share: q.share, slot: s })));
+  const agentPaidCount = agentPaidV1.length + agentPaidSlots.length;
+  const agentEarned =
+    agentPaidV1.reduce((n, q) => n + q.reward, 0n) +
+    agentPaidSlots.reduce((n, p) => n + p.share, 0n);
+  const slugify = quests.find((q) => q.title.toLowerCase().includes("slugify")) ??
+    legacyQuests.find((q) => q.title.toLowerCase().includes("slugify"));
 
   return (
     <main id="main">
@@ -67,7 +85,7 @@ export function Landing() {
           </div>
           <div className="hero-trust">
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-              <strong>{state.kind === "ok" ? <CountUpOnce to={paid.length} duration={0.8} /> : "—"}</strong> quests paid{" "}
+              <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.8} /> : "—"}</strong> quests paid{" "}
               <Icon name="external" />
             </a>
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
@@ -136,19 +154,21 @@ export function Landing() {
                   <small>Locked in open quests</small>
                 </div>
                 <div>
-                  <strong>{state.kind === "ok" ? <CountUpOnce to={paid.length} duration={0.7} /> : "—"}</strong>
+                  <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.7} /> : "—"}</strong>
                   <small>Quests paid</small>
                 </div>
               </div>
               <div className="mini-card-grid">
-                {open.slice(0, 4).map((q: QuestView) => (
+                {open.slice(0, 4).map((q: QuestViewV2) => (
                   <Link className="mini-card" to={`/quests/${q.id}`} key={String(q.id)}>
                     <div className="mini-card-header">
                       <span>q/{String(q.id)}</span>
-                      <span>Open</span>
+                      <span>{q.kind === "slots" ? "Slots" : "Contest"} · Open</span>
                     </div>
                     <strong>{q.title}</strong>
-                    <span className="mini-reward">{formatGNOT(q.reward)} GNOT</span>
+                    <span className="mini-reward">
+                      {q.kind === "slots" ? `${formatGNOT(q.share)} × ${q.slotCount}` : formatGNOT(q.reward)} GNOT
+                    </span>
                     <Icon name="arrow" />
                     <br />
                     <small>Reward locked in realm</small>
@@ -182,7 +202,9 @@ export function Landing() {
                   <div className="floating-amount">
                     <Icon name="lock" />
                     <div>
-                      <strong>{slugify ? `${formatGNOT(slugify.reward)} GNOT` : "GNOT"}</strong>
+                      <strong>{slugify
+                        ? `${formatGNOT("reward" in slugify ? slugify.reward : slugify.total)} GNOT`
+                        : "GNOT"}</strong>
                       <br />
                       <span>Locked before the work begins.</span>
                     </div>
@@ -195,7 +217,7 @@ export function Landing() {
                 reward isn’t just a line in a brief.
               </p>
             </Link>
-            <Link className="benefit" to={agentPaid[0] ? `/quests/${agentPaid[0].id}` : "/quests"}>
+            <Link className="benefit" to={agentPaidV1[0] ? `/v1/quests/${agentPaidV1[0].id}` : "/quests"}>
               <div className="benefit-visual">
                 <div className="floating-ui">
                   <div className="eyebrow">WORK, WITH SOMETHING TO SHOW</div>
@@ -207,8 +229,8 @@ export function Landing() {
                     A completed quest.
                   </h4>
                   <span className="code-copy">
-                    {agentPaid[0]
-                      ? `q/${agentPaid[0].id} · ${agentPaid[0].title}\nWorker: guildhall-agent\nReward: +${formatGNOT(agentPaid[0].reward)} GNOT · Paid`
+                    {agentPaidV1[0]
+                      ? `v1 q/${agentPaidV1[0].id} · ${agentPaidV1[0].title}\nWorker: guildhall-agent\nReward: +${formatGNOT(agentPaidV1[0].reward)} GNOT · Paid`
                       : "Worker: guildhall-agent\nReward: Paid on Onyx"}
                   </span>
                 </div>
@@ -281,7 +303,7 @@ export function Landing() {
                 </button>
               </div>
             ) : open.length ? (
-              open.slice(0, 2).map((q) => <NoticeCard key={String(q.id)} quest={q} height={h} />)
+              open.slice(0, 2).map((q) => <NoticeCardV2 key={String(q.id)} quest={q} />)
             ) : (
               <div className="state-box">
                 <h3>No open quests right now.</h3>
@@ -408,7 +430,7 @@ export function Landing() {
                     <span>GNOT earned</span>
                   </div>
                   <div>
-                    <strong>{state.kind === "ok" ? String(agentPaid.length) : "—"}</strong>
+                    <strong>{state.kind === "ok" ? String(agentPaidCount) : "—"}</strong>
                     <span>Quests paid</span>
                   </div>
                   <div>
@@ -417,9 +439,9 @@ export function Landing() {
                   </div>
                 </div>
                 {AGENT_RUNS.map((r) => {
-                  const q = quests.find((x) => Number(x.id) === r.id);
+                  const q = legacyQuests.find((x) => Number(x.id) === r.id);
                   return (
-                    <Link to={`/quests/${r.id}`} className="terminal-row" key={r.id}>
+                    <Link to={`/v1/quests/${r.id}`} className="terminal-row" key={r.id}>
                       <span>
                         {q?.title ?? "Slugify package in Gno"} <span className="mono">· q/{r.id}</span>
                       </span>

@@ -1,24 +1,29 @@
-// Guild ledger for any address: profile counters + quest rows from the realm.
-// Agent-only recorded run stats show only for VITE_AGENT_ADDRESS.
+// Guild ledger for any address: profile counters + quest rows from BOTH
+// realms — v2 (current) merged with legacy v1, rows tagged and linked to
+// the right route. Agent-only recorded run stats show only for
+// VITE_AGENT_ADDRESS.
 
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
 import { useChainClock } from "../app/chainTime";
-import { fetchAllQuests, fetchProfile } from "../chain/store";
+import { fetchAllQuests, fetchAllQuestsV2, fetchProfile, fetchProfileV2 } from "../chain/store";
 import { gnoscanAccountUrl, gnoscanRealmUrl } from "../chain/indexer";
 import { ContractStatus, statusAt } from "../chain/rules";
+import { validEntries } from "../chain/rulesV2";
 import { formatGNOT } from "../chain/amount";
 import CountUp from "../components/reactbits/CountUp";
 import { GnotCountUp } from "../components/GnotCountUp";
-import { AGENT_ADDRESS } from "../chain/config";
+import { AGENT_ADDRESS, LEGACY_REALM_PATH } from "../chain/config";
 import { isGnoAddress } from "../chain/queries";
-import type { ProfileView } from "../chain/types";
+import type { ProfileView, ProfileViewV2 } from "../chain/types";
 import { Icon } from "../components/icons";
 import { QuestSkeleton, ReadError, StateBox, StatusPill, addrLabel } from "../components/common";
+import { PhasePill } from "./QuestDetailV2";
 import { useToast } from "../app/toast";
 
-// Recorded agent run times (start → submit); labelled, not on-chain.
+// Recorded agent run times (start → submit); labelled, not on-chain. These
+// were v1 runs — the ids resolve against the legacy board.
 const AGENT_RUNS: Record<number, number> = { 2: 85, 5: 92, 6: 87 };
 
 const TABS = [
@@ -27,39 +32,139 @@ const TABS = [
   { key: "posted", label: "Posted" },
 ] as const;
 
+type TabKey = (typeof TABS)[number]["key"];
+
+// A ledger row unifies a v1 QuestView and a v2 QuestViewV2 contribution.
+interface Row {
+  key: string;
+  route: string;
+  legacy: boolean;
+  title: string;
+  questId: bigint;
+  status: React.ReactNode;
+  reward: bigint;
+  signed: boolean;
+  runId?: number | undefined; // v1 quest id when a recorded run exists
+}
+
 export function WorkerLedger() {
   const { address = "" } = useParams();
   const clock = useChainClock();
   const { toast } = useToast();
-  const [tab, setTab] = useState<string>("completed");
+  const [tab, setTab] = useState<TabKey>("completed");
   const h = clock.sample?.height ?? 0n;
   const isAgent = address === AGENT_ADDRESS;
   const valid = isGnoAddress(address);
 
-  const { state: board, refresh } = useChainQuery("board", fetchAllQuests, 8000);
+  const { state: board, refresh } = useChainQuery("board", fetchAllQuestsV2, 8000);
+  const { state: legacyBoard } = useChainQuery("board:v1", fetchAllQuests, 30000);
   const { state: prof } = useChainQuery<ProfileView>(
     `profile:${valid ? address : "invalid"}`,
     () => fetchProfile(address),
-    8000,
+    30000,
+  );
+  const { state: profV2 } = useChainQuery<ProfileViewV2>(
+    `profileV2:${valid ? address : "invalid"}`,
+    () => fetchProfileV2(address),
+    30000,
   );
 
   const quests = board.kind === "ok" ? board.data.quests : [];
-  const mine = useMemo(() => {
-    const worked = quests.filter((q) => q.worker === address);
-    return {
-      completed: worked.filter((q) => q.status === ContractStatus.Paid),
-      working: worked.filter((q) => {
-        const s = statusAt(q, h);
-        return s === ContractStatus.Claimed || s === ContractStatus.Submitted;
-      }),
-      posted: quests.filter((q) => q.poster === address),
-    };
-  }, [quests, address, h]);
+  const legacyQuests = legacyBoard.kind === "ok" ? legacyBoard.data.quests : [];
 
-  const profile = prof.kind === "ok" ? prof.data : null;
-  const earned = profile?.earned ?? mine.completed.reduce((n, q) => n + q.reward, 0n);
-  const paidCount = profile?.paid ?? mine.completed.length;
-  const spent = profile?.spent ?? 0n;
+  const mine = useMemo(() => {
+    const completed: Row[] = [];
+    const working: Row[] = [];
+    const posted: Row[] = [];
+
+    // v1 rows
+    for (const q of legacyQuests) {
+      const st = statusAt(q, h);
+      const pill = <StatusPill status={st} />;
+      if (q.poster === address) {
+        posted.push({
+          key: `v1-p-${q.id}`, route: `/v1/quests/${q.id}`, legacy: true,
+          title: q.title, questId: q.id, status: pill, reward: q.reward, signed: false,
+        });
+      }
+      if (q.worker === address) {
+        if (st === ContractStatus.Paid) {
+          completed.push({
+            key: `v1-c-${q.id}`, route: `/v1/quests/${q.id}`, legacy: true,
+            title: q.title, questId: q.id, status: pill, reward: q.reward, signed: true,
+            runId: AGENT_RUNS[Number(q.id)] !== undefined && isAgent ? Number(q.id) : undefined,
+          });
+        } else if (st === ContractStatus.Claimed || st === ContractStatus.Submitted) {
+          working.push({
+            key: `v1-w-${q.id}`, route: `/v1/quests/${q.id}`, legacy: true,
+            title: q.title, questId: q.id, status: pill, reward: q.reward, signed: false,
+          });
+        }
+      }
+    }
+
+    // v2 rows
+    for (const q of quests) {
+      const pill = <PhasePill quest={q} />;
+      if (q.poster === address) {
+        posted.push({
+          key: `v2-p-${q.id}`, route: `/quests/${q.id}`, legacy: false,
+          title: q.title, questId: q.id, status: pill,
+          reward: q.kind === "slots" ? q.total : q.reward, signed: false,
+        });
+      }
+      if (q.kind === "slots") {
+        for (const s of q.slots) {
+          if (s.worker !== address) continue;
+          if (s.status === "paid") {
+            completed.push({
+              key: `v2-c-${q.id}-${s.idx}`, route: `/quests/${q.id}`, legacy: false,
+              title: `${q.title} · slot ${s.idx + 1}`, questId: q.id, status: pill,
+              reward: q.share, signed: true,
+            });
+          } else if (s.status === "claimed" || s.status === "submitted") {
+            working.push({
+              key: `v2-w-${q.id}-${s.idx}`, route: `/quests/${q.id}`, legacy: false,
+              title: `${q.title} · slot ${s.idx + 1}`, questId: q.id, status: pill,
+              reward: q.share, signed: false,
+            });
+          }
+        }
+      } else {
+        const mineE = q.entries.filter((e) => e.worker === address && !e.disqualified);
+        for (const e of mineE) {
+          if (q.phase === "awarded" && q.winner === e.idx) {
+            completed.push({
+              key: `v2-c-${q.id}-${e.idx}`, route: `/quests/${q.id}`, legacy: false,
+              title: `${q.title} · winner`, questId: q.id, status: pill,
+              reward: q.reward, signed: true,
+            });
+          } else if (q.phase === "split") {
+            const n = validEntries(q).length;
+            completed.push({
+              key: `v2-c-${q.id}-${e.idx}`, route: `/quests/${q.id}`, legacy: false,
+              title: `${q.title} · split share`, questId: q.id, status: pill,
+              reward: n > 0 ? q.reward / BigInt(n) : 0n, signed: true,
+            });
+          } else if (q.state === "running") {
+            working.push({
+              key: `v2-w-${q.id}-${e.idx}`, route: `/quests/${q.id}`, legacy: false,
+              title: `${q.title} · entry`, questId: q.id, status: pill,
+              reward: q.reward, signed: false,
+            });
+          }
+        }
+      }
+    }
+    return { completed, working, posted };
+  }, [quests, legacyQuests, address, h, isAgent]);
+
+  const p1 = prof.kind === "ok" ? prof.data : null;
+  const p2 = profV2.kind === "ok" ? profV2.data : null;
+  const anyProfile = p1 !== null || p2 !== null;
+  const earned = (p1?.earned ?? 0n) + (p2?.earned ?? 0n) || mine.completed.reduce((n, r) => n + r.reward, 0n);
+  const paidCount = (p1?.paid ?? 0) + (p2?.paid ?? 0) || mine.completed.length;
+  const spent = (p1?.spent ?? 0n) + (p2?.spent ?? 0n);
 
   if (!valid) {
     return (
@@ -127,18 +232,18 @@ export function WorkerLedger() {
       </section>
       <section className="ledger-stats" aria-label="Worker stats">
         <div className="ledger-stat">
-          <strong className="green">{profile ? <GnotCountUp ugnot={earned} duration={0.7} /> : "—"}</strong>
+          <strong className="green">{anyProfile ? <GnotCountUp ugnot={earned} duration={0.7} /> : "—"}</strong>
           <p>GNOT earned</p>
         </div>
         <div className="ledger-stat">
-          <strong>{profile ? <CountUp to={paidCount} duration={0.7} /> : "—"}</strong>
+          <strong>{anyProfile ? <CountUp to={paidCount} duration={0.7} /> : "—"}</strong>
           <p>quests paid</p>
         </div>
         {isAgent ? (
           <>
             <div className="ledger-stat">
               <strong>~90s</strong>
-              <p>per original run</p>
+              <p>per original v1 run</p>
             </div>
             <div className="ledger-stat">
               <strong>3 / 3</strong>
@@ -152,7 +257,7 @@ export function WorkerLedger() {
               <p>in progress</p>
             </div>
             <div className="ledger-stat">
-              <strong>{profile ? <GnotCountUp ugnot={spent} duration={0.7} /> : "—"}</strong>
+              <strong>{anyProfile ? <GnotCountUp ugnot={spent} duration={0.7} /> : "—"}</strong>
               <p>GNOT posted</p>
             </div>
           </>
@@ -180,69 +285,40 @@ export function WorkerLedger() {
           {board.kind === "loading" ? (
             <QuestSkeleton label="ledger" />
           ) : rows.length ? (
-            tab === "posted" ? (
-              <table className="ledger-table">
-                <thead>
-                  <tr>
-                    <th>Quest</th>
-                    <th>Status</th>
-                    <th>Reward</th>
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>Quest</th>
+                  {isAgent && tab === "completed" ? <th>Run</th> : null}
+                  <th>Status</th>
+                  <th>Reward</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.key}>
+                    <td>
+                      <Link to={r.route}>
+                        <strong>
+                          {r.title} <Icon name="arrow" />
+                        </strong>
+                        <small>
+                          {r.legacy ? "v1 · " : ""}q/{String(r.questId)}
+                        </small>
+                      </Link>
+                    </td>
+                    {isAgent && tab === "completed" ? (
+                      <td className="mono">{r.runId ? `${AGENT_RUNS[r.runId]} s` : "—"}</td>
+                    ) : null}
+                    <td>{r.status}</td>
+                    <td className="money">
+                      {r.signed ? "+" : ""}
+                      {formatGNOT(r.reward)} GNOT
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {rows.map((q) => (
-                    <tr key={String(q.id)}>
-                      <td>
-                        <Link to={`/quests/${q.id}`}>
-                          <strong>
-                            {q.title} <Icon name="arrow" />
-                          </strong>
-                          <small>q/{String(q.id)}</small>
-                        </Link>
-                      </td>
-                      <td>
-                        <StatusPill status={statusAt(q, h)} />
-                      </td>
-                      <td className="money">{formatGNOT(q.reward)} GNOT</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <table className="ledger-table">
-                <thead>
-                  <tr>
-                    <th>Quest</th>
-                    {isAgent && tab === "completed" ? <th>Run</th> : null}
-                    <th>Status</th>
-                    <th>Reward</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((q) => (
-                    <tr key={String(q.id)}>
-                      <td>
-                        <Link to={`/quests/${q.id}`}>
-                          <strong>
-                            {q.title} <Icon name="arrow" />
-                          </strong>
-                          <small>q/{String(q.id)}</small>
-                        </Link>
-                      </td>
-                      {isAgent && tab === "completed" ? (
-                        <td className="mono">{AGENT_RUNS[Number(q.id)] ? `${AGENT_RUNS[Number(q.id)]} s` : "—"}</td>
-                      ) : null}
-                      <td>
-                        <StatusPill status={statusAt(q, h)} />
-                      </td>
-                      <td className="money">
-                        {tab === "posted" ? formatGNOT(q.reward) : `+${formatGNOT(q.reward)}`} GNOT
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )
+                ))}
+              </tbody>
+            </table>
           ) : (
             <StateBox
               icon="file"
@@ -269,7 +345,7 @@ export function WorkerLedger() {
           {isAgent && tab === "completed" && rows.length ? (
             <p className="access-note">
               Run times measure start → submission, not the review period — recorded figures from
-              the project’s run log, not chain data.
+              the project’s run log (v1 quests), not chain data.
             </p>
           ) : null}
         </section>
@@ -280,8 +356,8 @@ export function WorkerLedger() {
                 <div className="eyebrow">ONE WORKER. THREE FRESH STARTS.</div>
                 <h3>No special treatment.</h3>
                 <p>
-                  Each run began with the board URL, the worker prompt and gnomcp tools. Each agent
-                  signed with its own guildhall-agent key.
+                  Each recorded run began with the v1 board URL, the worker prompt and gnomcp tools.
+                  Each agent signed with its own guildhall-agent key.
                 </p>
                 <div className="line" />
                 <div className="detail-row">
@@ -322,6 +398,9 @@ export function WorkerLedger() {
             )}
             <a className="text-link" href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, marginTop: 18 }}>
               Open the realm <Icon name="arrow" />
+            </a>
+            <a className="text-link" href={gnoscanRealmUrl(LEGACY_REALM_PATH)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, marginTop: 6 }}>
+              Open the v1 realm <Icon name="arrow" />
             </a>
             <div style={{ marginTop: 14 }}>
               <Link className="text-link" to="/agents" style={{ fontSize: 11 }}>
