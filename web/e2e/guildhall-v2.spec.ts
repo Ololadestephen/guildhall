@@ -3,7 +3,7 @@
 // Serial: one chain, shared board.
 
 import { expect, test, type Page } from "@playwright/test";
-import { addressOf, advanceToHeight, balanceOf, chainHeight, seedQuest } from "./chain";
+import { addressOf, advanceToHeight, balanceOf, chainHeight, questJson, seedQuest } from "./chain";
 import { injectAdena } from "./adena";
 
 async function openQuest(page: Page, id: number) {
@@ -68,6 +68,37 @@ test("(a) slots: two workers claim+submit; poster accepts one, rejects the other
     .fill("Two workers take a slot each; one gets accepted, the other rejected with a reason.");
   await poster.locator("#post-reward").fill("10");
   await poster.locator("#post-slots").fill("2");
+  // Timing presets resolve to block counts at the observed block time.
+  await poster
+    .getByRole("radiogroup", { name: "Review window" })
+    .getByRole("radio", { name: "3 days" })
+    .click();
+  await poster
+    .getByRole("radiogroup", { name: "Claim lease" })
+    .getByRole("radio", { name: "6 hours" })
+    .click();
+  await poster
+    .getByRole("radiogroup", { name: "Quest deadline" })
+    .getByRole("radio", { name: "14 days" })
+    .click();
+  const leaseBlocks = Number(
+    /· ([\d,]+) blocks/.exec((await poster.locator("#post-lease-help").innerText()))![1].replace(
+      /,/g,
+      "",
+    ),
+  );
+  const reviewBlocks = Number(
+    /· ([\d,]+) blocks/.exec((await poster.locator("#post-review-help").innerText()))![1].replace(
+      /,/g,
+      "",
+    ),
+  );
+  const deadlineBlock = Number(
+    /· block ([\d,]+)/.exec((await poster.locator("#post-deadline-help").innerText()))![1].replace(
+      /,/g,
+      "",
+    ),
+  );
   await poster.locator("#post-ack").click();
   await poster.getByRole("button", { name: /Post quest/ }).click();
   const modal = poster.locator(".modal");
@@ -76,6 +107,11 @@ test("(a) slots: two workers claim+submit; poster accepts one, rejects the other
   await poster.waitForURL(/\/quests\/\d+/, { timeout: 30_000 });
   const id = Number(/\/quests\/(\d+)/.exec(poster.url())![1]);
   await expect(poster.locator(".kind-badge.slots")).toHaveText("2 SLOTS");
+  // The presets landed on chain as the quest's timing args.
+  const posted = await questJson(id);
+  expect(Number(posted?.lease)).toBe(leaseBlocks);
+  expect(Number(posted?.review)).toBe(reviewBlocks);
+  expect(Math.abs(Number(posted?.deadline) - deadlineBlock)).toBeLessThanOrEqual(20);
   await expect(poster.locator(".reward-panel")).toContainText("5");
 
   // Two workers claim + submit through the UI.
@@ -129,14 +165,18 @@ test("(b) contest: two entries, disqualify one, award the other", async ({ brows
   const h = await chainHeight();
   await poster.goto("/post");
   await expect(poster.locator(".cost-summary")).toContainText("GNOT", { timeout: 15_000 });
-  await poster.getByRole("radio", { name: /A contest/ }).click();
+  await poster.getByRole("radio", { name: /^Contest/ }).click();
   await poster.locator("#post-title").fill("E2E contest quest");
   await poster
     .locator("#post-desc")
     .fill("Two entries come in; one is disqualified, the other takes the reward.");
   await poster.locator("#post-reward").fill("7");
   await poster.locator("#post-entries").fill("3");
-  await poster.locator(".advanced-timing summary").click();
+  // Judging opens at the deadline — move the chain there, so a short custom block.
+  await poster
+    .getByRole("radiogroup", { name: "Quest deadline" })
+    .getByRole("radio", { name: "Custom" })
+    .click();
   await poster.locator("#post-deadline").fill(String(h + 300));
   await poster.locator("#post-ack").click();
   await poster.getByRole("button", { name: /Post quest/ }).click();
@@ -262,7 +302,40 @@ test("(c) board shows kind badges + occupancy; legacy page keeps v1 actions", as
   await expect(legacy.getByRole("link").first()).toHaveAttribute("href", /\/v1\/quests\/\d+/);
 });
 
-test("(d) skip link only appears on keyboard focus", async ({ page }) => {
+test("(d) post page: kind cards, timing presets and the merged sidebar", async ({ page }) => {
+  await page.goto("/post");
+  await expect(page.locator(".cost-summary")).toBeVisible({ timeout: 15_000 });
+
+  // No wallet banner — the submit button carries the connect prompt.
+  await expect(page.locator(".banner")).toHaveCount(0);
+
+  // Kind cards switch the reward section's second field.
+  await expect(page.locator("#post-slots")).toBeVisible();
+  await expect(page.locator("#post-entries")).toHaveCount(0);
+  await page.getByRole("radio", { name: /^Contest/ }).click();
+  await expect(page.locator("#post-entries")).toBeVisible();
+  await expect(page.locator("#post-slots")).toHaveCount(0);
+  await page.getByRole("radio", { name: /Several workers/ }).click();
+  await expect(page.locator("#post-slots")).toBeVisible();
+
+  // Custom reveals the blocks input for a timing field.
+  const deadline = page.getByRole("radiogroup", { name: "Quest deadline" });
+  await expect(page.locator("#post-deadline")).toHaveCount(0);
+  await deadline.getByRole("radio", { name: "Custom" }).click();
+  await expect(page.locator("#post-deadline")).toBeVisible();
+  await deadline.getByRole("radio", { name: "7 days" }).click();
+  await expect(page.locator("#post-deadline")).toHaveCount(0);
+  await expect(page.locator("#post-deadline-help")).toContainText("block ");
+
+  // At 390px the merged preview card sits below the form.
+  await page.setViewportSize({ width: 390, height: 900 });
+  const formY = (await page.locator(".post-form").boundingBox())!.y;
+  const sideY = (await page.locator(".post-preview").boundingBox())!.y;
+  expect(sideY).toBeGreaterThan(formY);
+  await expect(page.locator(".post-sidecard")).toBeVisible();
+});
+
+test("(e) skip link only appears on keyboard focus", async ({ page }) => {
   await page.goto("/quests");
   const href = await page.locator(".notice-card").first().getAttribute("href");
   await page.goto(href!);

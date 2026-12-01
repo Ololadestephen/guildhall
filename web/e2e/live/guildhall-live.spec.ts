@@ -119,11 +119,15 @@ async function postQuest(page: Page, adena: FakeAdena, tag: string, title: strin
   await page.locator("#post-title").fill(title);
   await page.locator("#post-desc").fill(spec);
   await page.locator("#post-reward").fill("1");
+  await page
+    .getByRole("radiogroup", { name: "Review window" })
+    .getByRole("radio", { name: "Custom" })
+    .click();
   await page.locator("#post-review").fill(review);
   await page.locator("#post-ack").click();
   // The default deadline needs the first height read — wait for it so the
   // submit isn't a silent no-op (still-landing defaults are the fast-click race).
-  await expect(page.locator("#post-deadline-help")).toContainText("(block ", {
+  await expect(page.locator("#post-deadline-help")).toContainText("block ", {
     timeout: 30_000,
   });
   await page.getByRole("button", { name: /Post quest/ }).click();

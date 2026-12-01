@@ -164,6 +164,16 @@ async function qeval(expr: string, realm: string = REALM): Promise<string> {
   return b64 ? Buffer.from(b64, "base64").toString() : "";
 }
 
+export async function questJson(id: number): Promise<Record<string, unknown> | null> {
+  const s = await qeval(`QuestJSON(${id})`);
+  // qeval returns ("<json>" string) — the quoted part is a JSON string literal.
+  const m = /\(("(?:[^"\\]|\\.)*") string\)/s.exec(s);
+  if (!m) return null;
+  const inner = JSON.parse(m[1]) as string;
+  const parsed: unknown = JSON.parse(inner);
+  return parsed === null ? null : (parsed as Record<string, unknown>);
+}
+
 export async function questCount(): Promise<number> {
   const s = await qeval("TotalsJSON()");
   const m = /\\"size\\":(\d+)/.exec(s);
