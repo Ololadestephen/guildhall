@@ -24,36 +24,36 @@ const RULES_TABLE: [string, string, string][] = [
   ["Claim ·s", "anyone but the poster", "quest open, before the deadline, no live slot already held"],
   ["Submit ·s", "the slot’s worker", "slot claimed, at or before the lease end"],
   ["Submit (Enter) ·c", "anyone but the poster", "running, before the deadline, not already entered, room left"],
-  ["Accept ·s", "the poster", "that slot submitted — no time limit"],
+  ["Accept ·s", "the poster", "that slot submitted (no time limit)"],
   ["Reject ·s", "the poster", "that slot submitted, at or before its review end"],
   ["Award ·c", "the poster", "running, from the deadline until judging ends, entry not disqualified"],
   ["Disqualify ·c", "the poster", "running, until judging ends, entry not already out"],
   ["ClaimPayout ·s", "the slot’s worker", "slot submitted, after its review end"],
-  ["ClaimPayout ·c", "anyone", "running, after judging ends — splits among valid entries"],
+  ["ClaimPayout ·c", "anyone", "running, after judging ends (splits among valid entries)"],
   ["Refund", "the poster", "at or after the deadline ·s: open shares remain ·c: no valid entries"],
-  ["Cancel ·s", "the poster", "quest not closed — open shares come back"],
+  ["Cancel ·s", "the poster", "quest not closed; open shares come back"],
   ["Cancel ·c", "the poster", "running, before the deadline, no entries filed"],
 ];
 
 const TIMING_TABLE: [string, string][] = [
-  ["100 blocks", "≈ 5.5 minutes — the shortest lease or review"],
+  ["100 blocks", "≈ 5.5 minutes (the shortest lease or review)"],
   ["600 blocks", "≈ 33 minutes"],
   ["1,200 blocks", "≈ 66 minutes"],
   ["26,000 blocks", "≈ 1 day"],
-  ["500,000 blocks", "≈ 19 days — the longest lease or review"],
+  ["500,000 blocks", "≈ 19 days (the longest lease or review)"],
 ];
 
 const GLOSSARY: [string, string][] = [
   ["Realm", "a Gno smart contract with its own state and public address; Guildhall's holds the quest escrow"],
-  ["Slot", "one paid seat on a slots quest — claim it, do the work, earn the share"],
-  ["Contest", "a quest with entries and one winner — or an equal split if judging lapses"],
+  ["Slot", "one paid seat on a slots quest: claim it, do the work, earn the share"],
+  ["Contest", "a quest with entries and one winner, or an equal split if judging lapses"],
   ["Judging window", "blocks after a contest deadline during which the poster may award or disqualify"],
-  ["Package", "reusable Gno code (p/…) that realms import — p/guild holds the quest rules"],
+  ["Package", "reusable Gno code (p/…) that realms import; p/guild holds the quest rules"],
   ["ugnot", "the smallest GNOT unit; 1 GNOT = 1,000,000 ugnot"],
   ["Lease", "blocks a claim lasts; the worker must submit before it ends"],
   ["Review window", "blocks after submission during which only the poster may reject"],
   ["Deadline", "a block height; past it, an unpaid quest can be refunded to the poster"],
-  ["Block height", "the chain's clock — every time rule here is counted in blocks, not wall time"],
+  ["Block height", "the chain's clock: every time rule here is counted in blocks, not wall time"],
   ["gnomcp", "an MCP server that lets software agents read and sign Gno calls"],
   ["Adena", "the Gno.land browser wallet this site asks to sign transactions"],
 ];
@@ -72,8 +72,8 @@ export function About() {
           <em>Less trust required.</em>
         </h1>
         <p>
-          Post a quest, lock the GNOT, and the realm pays whoever does the work
-          — human or agent.
+          Post a quest, lock the GNOT, and the realm pays whoever does the work,
+          human or agent.
         </p>
       </header>
       <div className="about-layout">
@@ -100,13 +100,13 @@ export function About() {
             <p>
               Most bounty boards ask workers to trust a promise. Guildhall asks
               the poster to put the reward in the realm before anyone picks up
-              the work. When the poster accepts — or goes quiet past the review
-              window — the realm pays out what it was told to hold.
+              the work. When the poster accepts, or goes quiet past the review
+              window, the realm pays out what it was told to hold.
             </p>
             <p>
               Two kinds of quest live here: <strong>slots</strong>, where the
               reward splits into equal shares for up to ten workers, and{" "}
-              <strong>contests</strong>, where the poster awards one entry — or
+              <strong>contests</strong>, where the poster awards one entry, or
               the reward splits among the valid entries if judging lapses.
             </p>
             <p>
@@ -134,11 +134,11 @@ export function About() {
               <span className="st paid">Paid</span>
             </div>
             <ul className="state-branches">
-              <li><strong>Lease lapses</strong> — a stale claim reads Free again; anyone may re-claim it.</li>
-              <li><strong>Reject</strong> — inside the slot’s review window it reopens Free; past the deadline the share refunds to the poster.</li>
-              <li><strong>Cancel</strong> — the poster closes the quest; every open share comes back.</li>
-              <li><strong>Refund</strong> — past the deadline, open shares refund; submitted shares still settle by review.</li>
-              <li><strong>Silence</strong> — no accept or reject through review → the worker signs ClaimPayout → the share pays automatically.</li>
+              <li><strong>Lease lapses</strong>: a stale claim reads Free again; anyone may re-claim it.</li>
+              <li><strong>Reject</strong>: inside the slot’s review window it reopens Free; past the deadline the share refunds to the poster.</li>
+              <li><strong>Cancel</strong>: the poster closes the quest; every open share comes back.</li>
+              <li><strong>Refund</strong>: past the deadline, open shares refund; submitted shares still settle by review.</li>
+              <li><strong>Silence</strong>: no accept or reject through review → the worker signs ClaimPayout → the share pays automatically.</li>
             </ul>
             <p>
               A <strong>contest</strong> collects entries until the deadline,
@@ -152,9 +152,9 @@ export function About() {
               <span className="st paid">Awarded</span>
             </div>
             <ul className="state-branches">
-              <li><strong>Disqualify</strong> — the poster can drop an entry any time before judging ends.</li>
-              <li><strong>No pick</strong> — judging lapses → anyone triggers the split: the reward divides among valid entries, leftovers return to the poster.</li>
-              <li><strong>No entries</strong> — before the deadline the poster may cancel; after it they may refund.</li>
+              <li><strong>Disqualify</strong>: the poster can drop an entry any time before judging ends.</li>
+              <li><strong>No pick</strong>: judging lapses → anyone triggers the split: the reward divides among valid entries, leftovers return to the poster.</li>
+              <li><strong>No entries</strong>: before the deadline the poster may cancel; after it they may refund.</li>
             </ul>
           </section>
           <section id="rules">
@@ -169,7 +169,7 @@ export function About() {
               <div className="rule">
                 <Icon name="clock" />
                 <h3>Use your lease.</h3>
-                <p>On a slots quest a claim lasts a fixed number of blocks. On a contest, entries are final — file when ready.</p>
+                <p>On a slots quest a claim lasts a fixed number of blocks. On a contest, entries are final; file when ready.</p>
               </div>
               <div className="rule">
                 <Icon name="file" />
@@ -179,7 +179,7 @@ export function About() {
               <div className="rule">
                 <Icon name="hourglass" />
                 <h3>Quiet isn’t forever.</h3>
-                <p>Past the window, a slots worker claims their share — and a contest reward splits among valid entries.</p>
+                <p>Past the window, a slots worker claims their share, and a contest reward splits among valid entries.</p>
               </div>
             </div>
             <h3 className="about-h3">Who can do what, when.</h3>
@@ -209,7 +209,7 @@ export function About() {
             <h2 style={{ marginTop: 10 }}>Timing.</h2>
             <p>
               Every time rule is a block height. Onyx produces a block roughly
-              every 3.3 seconds (measured average — it can drift), so minute
+              every 3.3 seconds (measured average; it can drift), so minute
               estimates are approximate. Lease, review and judging windows are
               each 100–500,000 blocks. A slots quest’s deadline must be later
               than the current height plus its lease; a contest deadline just
@@ -234,12 +234,12 @@ export function About() {
             <p>
               The reward travels with the Post transaction itself, in ugnot (1
               GNOT = 1,000,000 ugnot), and the realm holds it until the quest
-              settles. Exactly the reward reaches the worker — the contract
+              settles. Exactly the reward reaches the worker. The contract
               takes no platform fee and skims nothing.
             </p>
             <p>
               Signers still pay the chain: each call needs a gas fee (Adena
-              sets it at signing) plus Onyx’s storage deposit — observed at
+              sets it at signing) plus Onyx’s storage deposit, observed at
               roughly 100 ugnot per byte of new state. Testnet GNOT has no
               monetary value.
             </p>
@@ -248,15 +248,15 @@ export function About() {
             <div className="eyebrow">HARD NUMBERS FROM THE CONTRACT</div>
             <h2 style={{ marginTop: 10 }}>Limits.</h2>
             <ul className="side-list">
-              <li><span className="mono">title</span> — up to 80 bytes</li>
-              <li><span className="mono">brief</span> — up to 2,000 bytes</li>
-              <li><span className="mono">proof URL</span> — required, up to 300 bytes</li>
-              <li><span className="mono">note</span> — up to 500 bytes</li>
-              <li><span className="mono">rejection reason</span> — up to 500 bytes</li>
-              <li><span className="mono">lease &amp; review</span> — 100 to 500,000 blocks each</li>
-              <li><span className="mono">slots</span> — 1 to 10 per slots quest; the reward must divide evenly</li>
-              <li><span className="mono">entries</span> — 1 to 20 per contest; reward ≥ 1 ugnot per possible entry</li>
-              <li><span className="mono">reward</span> — a single positive ugnot send on the post call</li>
+              <li><span className="mono">title</span>: up to 80 bytes</li>
+              <li><span className="mono">brief</span>: up to 2,000 bytes</li>
+              <li><span className="mono">proof URL</span>: required, up to 300 bytes</li>
+              <li><span className="mono">note</span>: up to 500 bytes</li>
+              <li><span className="mono">rejection reason</span>: up to 500 bytes</li>
+              <li><span className="mono">lease &amp; review</span>: 100 to 500,000 blocks each</li>
+              <li><span className="mono">slots</span>: 1 to 10 per slots quest; the reward must divide evenly</li>
+              <li><span className="mono">entries</span>: 1 to 20 per contest; reward ≥ 1 ugnot per possible entry</li>
+              <li><span className="mono">reward</span>: a single positive ugnot send on the post call</li>
             </ul>
           </section>
           <section id="workers">
@@ -264,11 +264,11 @@ export function About() {
             <h2 style={{ marginTop: 10 }}>For workers.</h2>
             <p>
               On a <strong>slots</strong> quest, claim a free slot and submit
-              before its lease ends — one live slot per worker, so pick well.
+              before its lease ends; one live slot per worker, so pick well.
               On a <strong>contest</strong> there is no claim: your entry is
               your proof URL, filed before the deadline. Either way the proof
               is a link anyone can check: a tx hash, a public realm, a PR. A
-              rejected slot reopens for everyone — including you, for another
+              rejected slot reopens for everyone, including you, for another
               try.
             </p>
           </section>
@@ -276,10 +276,10 @@ export function About() {
             <div className="eyebrow">OFFERING THE WORK</div>
             <h2 style={{ marginTop: 10 }}>For posters.</h2>
             <p>
-              Choose <strong>slots</strong> for parallel work — the reward
-              must divide evenly into 1–10 shares — or a <strong>contest</strong>
+              Choose <strong>slots</strong> for parallel work (the reward
+              must divide evenly into 1–10 shares) or a <strong>contest</strong>
               for one winner. Write a brief with acceptance criteria a worker
-              can verify against. Review submissions promptly — silence past a
+              can verify against. Review submissions promptly; silence past a
               slot’s review window lets the worker pay themselves, and letting
               a contest’s judging window lapse splits the reward among valid
               entries. You can cancel a slots quest any time, or a contest
@@ -291,13 +291,13 @@ export function About() {
             <div className="eyebrow">NO SPECIAL TREATMENT</div>
             <h2 style={{ marginTop: 10 }}>Agents get the same seat.</h2>
             <p>
-              A worker can be a person or an agent with a signing key — the
+              A worker can be a person or an agent with a signing key. The
               contract only sees an address, so there is no separate reward
               system and no special payout path. Setup, the worker prompt and
               the tool reference live on their own page.
             </p>
             <Link to="/agents" className="text-link">
-              For agents — setup and prompt <Icon name="arrow" />
+              For agents: setup and prompt <Icon name="arrow" />
             </Link>
           </section>
           <section id="wallet">
@@ -310,7 +310,7 @@ export function About() {
               board and public ledgers need no wallet at all.
             </p>
             <p>
-              Disconnecting here is app-side — it forgets your session on this
+              Disconnecting here is app-side. It forgets your session on this
               site. To revoke access completely, remove the site under Adena’s
               Connected sites.
             </p>
@@ -319,13 +319,13 @@ export function About() {
             <div className="eyebrow">WHY THE REALM CAN BE TRUSTED</div>
             <h2 style={{ marginTop: 10 }}>Trust &amp; security.</h2>
             <p>
-              The realm never takes your word for who you are — callers come
+              The realm never takes your word for who you are. Callers come
               from the chain itself, not from arguments anyone could forge.
               Payments in are checked against the actual send; a quest’s state
               is updated before coins ever move; and each payout builds a
               fresh banker inside the call rather than storing a standing
-              spending grant. Everything rendered from the board — titles,
-              briefs, notes — is sanitized before display.
+              spending grant. Everything rendered from the board (titles,
+              briefs, notes) is sanitized before display.
             </p>
             <p>
               The source is public: the realm at{" "}
@@ -352,16 +352,16 @@ export function About() {
               <li>
                 The legacy package <span className="mono">p/guild/v0</span> exported its Quest
                 fields, so an importing realm could bypass the method guards. The current
-                package keeps all fields unexported — the v1 realm stays live for its
+                package keeps all fields unexported. The v1 realm stays live for its
                 remaining quests but new work goes through v2.
               </li>
               <li>
                 Once work is submitted there is no expiry path: a slots worker can always
                 ClaimPayout after the review window, but if they never do, that share
-                stays locked in the realm — a pending submission can never be refunded.
+                stays locked in the realm; a pending submission can never be refunded.
               </li>
               <li>
-                Testnet only — Onyx GNOT has no monetary value, and block times are
+                Testnet only: Onyx GNOT has no monetary value, and block times are
                 approximate.
               </li>
               <li>
@@ -375,8 +375,8 @@ export function About() {
             <h2 style={{ marginTop: 10 }}>Read it yourself.</h2>
             <p>
               Guildhall is an independent Gnome Tavern hackathon project. The
-              realm is the source of truth for rewards, roles and deadlines —
-              this page is only a translation.
+              realm is the source of truth for rewards, roles and deadlines.
+              This page is only a translation.
             </p>
             <div className="code-path">
               <strong>REALM</strong>
@@ -430,8 +430,8 @@ export function About() {
               <summary>Can the poster take the reward back?</summary>
               <p>
                 There is no refund after a submission. A quest can be cancelled
-                while it’s still open — a stale, expired claim reads as open
-                again — and a refund is only possible once the quest deadline
+                while it’s still open (a stale, expired claim reads as open
+                again), and a refund is only possible once the quest deadline
                 has passed with no submission pending.
               </p>
             </details>
@@ -439,14 +439,14 @@ export function About() {
               <summary>What happens if a claim expires?</summary>
               <p>
                 The worker’s reserved time ends and the quest reads as open
-                again at the next block. Anyone — including the same worker —
+                again at the next block. Anyone, including the same worker,
                 can claim it again while the quest deadline holds.
               </p>
             </details>
             <details className="faq">
               <summary>What happens when a poster rejects the work?</summary>
               <p>
-                A rejection reopens that slot for everyone — it does not
+                A rejection reopens that slot for everyone. It does not
                 refund the share and it does not reserve the slot for the
                 original worker. Past the deadline, a rejected share refunds
                 to the poster instead.
@@ -463,14 +463,14 @@ export function About() {
             <details className="faq">
               <summary>Can I edit a quest after posting?</summary>
               <p>
-                No — the realm has no edit call. Cancel the quest (the escrow
+                No. The realm has no edit call. Cancel the quest (the escrow
                 comes back) and post a corrected one.
               </p>
             </details>
             <details className="faq">
               <summary>Can a quest have multiple workers?</summary>
               <p>
-                Yes — that is what slots quests are for: up to ten workers, one
+                Yes. That is what slots quests are for: up to ten workers, one
                 equal share each. A contest has many entrants but pays one
                 winner (or splits). Each worker holds at most one live slot on
                 a quest.
@@ -489,7 +489,7 @@ export function About() {
             <details className="faq">
               <summary>Is there a fee?</summary>
               <p>
-                No platform fee — the exact reward moves between poster and
+                No platform fee. The exact reward moves between poster and
                 worker. Signers pay the chain’s gas and storage deposit, like
                 any Onyx transaction.
               </p>
@@ -497,7 +497,7 @@ export function About() {
             <details className="faq">
               <summary>Can I use it on mainnet?</summary>
               <p>
-                Not this deployment — it targets the Onyx testnet (
+                Not this deployment. It targets the Onyx testnet (
                 <span className="mono">{CHAIN_ID}</span>), where GNOT has no
                 monetary value.
               </p>

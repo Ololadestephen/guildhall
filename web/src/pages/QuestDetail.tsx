@@ -265,7 +265,7 @@ function Actions({
               Request changes / reject
             </button>
           ) : (
-            <p className="fine-print">The review window has closed — the worker can claim the payout.</p>
+            <p className="fine-print">The review window has closed. The worker can claim the payout.</p>
           )}
         </>
       );
@@ -364,7 +364,7 @@ export function LegacyQuestDetail() {
           build: (caller) => buildClaim(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) => {
             const why = claimBlockReason(q, hh, me);
-            if (why === "quest is not open") return "Someone else claimed it first — the board has been refreshed.";
+            if (why === "quest is not open") return "Someone else claimed it first. The board has been refreshed.";
             return why;
           }),
         },
@@ -396,7 +396,7 @@ export function LegacyQuestDetail() {
         },
         reject: {
           title: "Reject the work",
-          detail: "Sends the quest back to the board as Open and clears the worker. A short reason is required — it is recorded in the quest history.",
+          detail: "Sends the quest back to the board as Open and clears the worker. A short reason is required. It is recorded in the quest history.",
           extra: (
             <div className="form-group" style={{ marginTop: 16 }}>
               <label htmlFor="reject-reason">Reason</label>
@@ -425,14 +425,14 @@ export function LegacyQuestDetail() {
         },
         payout: {
           title: "Claim payout",
-          detail: "The review window has ended without a review — the realm releases the reward to you.",
+          detail: "The review window has ended without a review. The realm releases the reward to you.",
           amount: quest.reward,
           recipient: me || undefined,
           build: (caller) => buildClaimPayout(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) =>
             canClaimPayout(q, hh, me)
               ? null
-              : "The quest changed — the payout isn’t available to you right now.",
+              : "The quest changed. The payout isn’t available to you right now.",
           ),
         },
         refund: {
@@ -441,7 +441,7 @@ export function LegacyQuestDetail() {
           amount: quest.reward,
           build: (caller) => buildRefund(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) =>
-            canRefund(q, hh, me) ? null : "The quest changed — a refund isn’t available right now.",
+            canRefund(q, hh, me) ? null : "The quest changed. A refund isn’t available right now.",
           ),
         },
         cancel: {
@@ -450,7 +450,7 @@ export function LegacyQuestDetail() {
           amount: quest.reward,
           build: (caller) => buildCancel(caller, BigInt(qid), LEGACY_REALM_PATH),
           recheck: recheck((q, hh) =>
-            canCancel(q, hh, me) ? null : "The quest is no longer open — it can’t be cancelled.",
+            canCancel(q, hh, me) ? null : "The quest is no longer open. It can’t be cancelled.",
           ),
         },
     };
@@ -468,18 +468,18 @@ export function LegacyQuestDetail() {
     window.setTimeout(refreshTxs, 12000);
     if (kind === "accept" || kind === "payout") {
       setJustPaid(true);
-      toast("Paid — the reward was released to the worker.", { kind: "success" });
+      toast("Paid. The reward was released to the worker.", { kind: "success" });
     } else if (kind === "claim") {
-      toast("Claimed — the notice is yours until the lease ends.", { kind: "success" });
+      toast("Claimed. The notice is yours until the lease ends.", { kind: "success" });
     } else if (kind === "submit") {
-      toast("Proof submitted — the poster’s review window is open.", { kind: "success" });
+      toast("Proof submitted. The poster’s review window is open.", { kind: "success" });
       setProofURL("");
       setProofNote("");
     } else if (kind === "reject") {
-      toast("Rejected — the quest is open again.", { kind: "success" });
+      toast("Rejected. The quest is open again.", { kind: "success" });
       setRejectReason("");
     } else if (kind) {
-      toast("Done — the board has been refreshed.", { kind: "success" });
+      toast("Done. The board has been refreshed.", { kind: "success" });
     }
   }, [refresh, refreshTxs, wallet, toast]);
 
@@ -584,7 +584,7 @@ export function LegacyQuestDetail() {
                     <h3>A fair day’s work.</h3>
                     <p>
                       <strong className="mono">+{formatGNOT(quest.reward)} GNOT</strong> released to
-                      the worker{quest.autoPaid ? " — automatically, after the poster’s silence" : ""}.
+                      the worker{quest.autoPaid ? ", automatically, after the poster’s silence" : ""}.
                     </p>
                   </div>
                 </div>
@@ -665,7 +665,7 @@ export function LegacyQuestDetail() {
                   <div className="line" />
                   <div className="detail-row">
                     <span>Worker</span>
-                    {quest.worker ? <WorkerLink address={quest.worker} /> : <span className="mono">—</span>}
+                    {quest.worker ? <WorkerLink address={quest.worker} /> : <span className="mono">Unclaimed</span>}
                   </div>
                 </div>
               ) : null}
@@ -681,7 +681,7 @@ export function LegacyQuestDetail() {
                   <strong>Quiet poster? You still have a path to payment.</strong>
                   <br />
                   The poster can accept at any time. They can reject until the review window ends;
-                  after it ends, the worker can call ClaimPayout — whichever lands first wins.
+                  after it ends, the worker can call ClaimPayout, whichever lands first wins.
                 </p>
               </div>
               <section className="activity">
@@ -696,7 +696,7 @@ export function LegacyQuestDetail() {
                         <span className="activity-dot" />
                         <div>
                           {e.action}
-                          {e.detail ? ` — ${e.detail}` : ""}
+                          {e.detail ? ` · ${e.detail}` : ""}
                           <small>
                             block {String(e.height)}
                             {tx ? (

@@ -114,7 +114,7 @@ export function PostQuest() {
     else if (byteLen(title) > MaxTitle) e.title = `Over the ${MaxTitle}-byte limit (${byteLen(title)} bytes).`;
     if (byteLen(d.spec) > MaxSpec) e.spec = `Over the ${MaxSpec}-byte limit (${byteLen(d.spec)} bytes).`;
     else if (d.spec.trim() !== "" && d.spec.trim().length < 40)
-      e.spec = "Give the brief a little more — at least 40 characters, with acceptance criteria.";
+      e.spec = "Give the brief a little more: at least 40 characters, with acceptance criteria.";
     if (d.reward.trim() === "") e.reward = "Set a reward.";
     else if (parsed.rewardUgnot == null) e.reward = "Use a positive GNOT amount, up to 6 decimals.";
     else if (parsed.rewardUgnot <= 0n) e.reward = "The reward must be positive.";
@@ -135,7 +135,7 @@ export function PostQuest() {
         parsed.rewardUgnot > 0n &&
         parsed.rewardUgnot < BigInt(parsed.maxEntries)
       )
-        e.reward = `At least 1 ugnot per possible entry — ${parsed.maxEntries} entries needs ${parsed.maxEntries} ugnot minimum.`;
+        e.reward = `At least 1 ugnot per possible entry. ${parsed.maxEntries} entries needs ${parsed.maxEntries} ugnot minimum.`;
     }
     if (parsed.lease == null) e.lease = "A whole number of blocks.";
     else if (parsed.lease < BigInt(MinBlocks) || parsed.lease > BigInt(MaxBlocks))
@@ -146,7 +146,7 @@ export function PostQuest() {
     if (parsed.deadline == null)
       e.deadline =
         d.deadline.trim() === ""
-          ? "Still reading the current height — try again in a moment."
+          ? "Still reading the current height. Try again in a moment."
           : "A whole block height.";
     else if (d.kind === "slots" && parsed.lease != null && parsed.deadline <= h + parsed.lease)
       e.deadline = "Must be beyond the current height plus the lease.";
@@ -155,8 +155,8 @@ export function PostQuest() {
     if (!d.ack)
       e.ack =
         d.kind === "contest"
-          ? "Required — the reward is locked once posted."
-          : "Required — the reward is locked once posted.";
+          ? "Required. The reward is locked once posted."
+          : "Required. The reward is locked once posted.";
     if (
       wallet.ready &&
       wallet.balance != null &&
@@ -185,8 +185,8 @@ export function PostQuest() {
       title: d.kind === "contest" ? "Post contest" : "Post quest",
       detail:
         d.kind === "contest"
-          ? `Sends ${formatGNOT(rewardUgnot)} GNOT with the call — locked until a winner is awarded or the reward splits among valid entries.`
-          : `Sends ${formatGNOT(rewardUgnot)} GNOT with the call — ${slots} equal share${slots === 1 ? "" : "s"} of ${formatGNOT(rewardUgnot / BigInt(slots ?? 1))} GNOT each, locked until paid or returned.`,
+          ? `Sends ${formatGNOT(rewardUgnot)} GNOT with the call, locked until a winner is awarded or the reward splits among valid entries.`
+          : `Sends ${formatGNOT(rewardUgnot)} GNOT with the call: ${slots} equal share${slots === 1 ? "" : "s"} of ${formatGNOT(rewardUgnot / BigInt(slots ?? 1))} GNOT each, locked until paid or returned.`,
       amount: rewardUgnot,
       build: (caller) =>
         d.kind === "contest"
@@ -209,7 +209,7 @@ export function PostQuest() {
             }),
       recheck: async () => {
         const ct = await fetchChainTime();
-        if (deadline <= ct.height) return "The deadline block already passed — bump it and try again.";
+        if (deadline <= ct.height) return "The deadline block already passed. Bump it and try again.";
         const me = wallet.address;
         if (me) {
           const bal = await fetchBalance(me).catch(() => null);
@@ -239,12 +239,12 @@ export function PostQuest() {
             toast(`Quest #${qid} is on the board.`, { kind: "success" });
             nav(`/quests/${qid}`);
           } else {
-            toast("Posted — see it on the board.", { kind: "success" });
+            toast("Posted. See it on the board.", { kind: "success" });
             nav("/quests");
           }
         })
         .catch(() => {
-          toast("Posted — see it on the board.", { kind: "success" });
+          toast("Posted. See it on the board.", { kind: "success" });
           nav("/quests");
         });
     } else {
@@ -295,7 +295,7 @@ export function PostQuest() {
                 aria-checked={d.kind === "slots"}
                 onClick={() => set("kind", "slots")}
               >
-                Several workers — slots
+                Several workers (slots)
               </button>
               <button
                 type="button"
@@ -304,13 +304,13 @@ export function PostQuest() {
                 aria-checked={d.kind === "contest"}
                 onClick={() => set("kind", "contest")}
               >
-                A contest — one winner
+                A contest: one winner
               </button>
             </div>
             <p className="help" style={{ marginTop: -4, marginBottom: 18 }}>
               {d.kind === "slots"
-                ? "The reward divides into equal shares — each accepted slot earns one."
-                : "One reward, one winner — or an equal split if you let the judging window lapse."}
+                ? "The reward divides into equal shares. Each accepted slot earns one."
+                : "One reward, one winner, or an equal split if you let the judging window lapse."}
             </p>
             <div className="form-group">
               <label htmlFor="post-title">Quest title</label>
@@ -409,7 +409,7 @@ export function PostQuest() {
                     1–{MaxSlots}. Each share pays{" "}
                     {parsed.rewardUgnot != null && parsed.slots != null && parsed.slots > 0
                       ? `${formatGNOT(parsed.rewardUgnot / BigInt(parsed.slots))} GNOT`
-                      : "—"}
+                      : "…"}
                     .
                   </p>
                   {show("slots") ? (
@@ -466,7 +466,7 @@ export function PostQuest() {
                   : "How long the poster gets to review a submission ("}
                 {parsed.review != null
                   ? `~${Math.max(1, Math.round((Number(parsed.review) * clock.blockSeconds) / 60))} min`
-                  : "—"}
+                  : "…"}
                 ). {MinBlocks}–{MaxBlocks} blocks.
               </p>
               {show("review") ? (
@@ -504,7 +504,7 @@ export function PostQuest() {
                     How long a worker’s claim lasts (
                     {parsed.lease != null
                       ? `~${Math.max(1, Math.round((Number(parsed.lease) * clock.blockSeconds) / 60))} min`
-                      : "—"}
+                      : "…"}
                     ). {MinBlocks}–{MaxBlocks}.
                   </p>
                   {show("lease") ? (
@@ -554,8 +554,8 @@ export function PostQuest() {
               ) : (
                 <p>
                   <strong>Review on time. Or the worker can claim.</strong>
-                  <br />A submission starts the realm’s review window. Reject before that deadline —
-                  after it, the worker can claim the payout. Accept stays possible at any time. No
+                  <br />A submission starts the realm’s review window. Reject before that deadline.
+                  After it, the worker can claim the payout. Accept stays possible at any time. No
                   refunds after submission.
                 </p>
               )}
@@ -595,7 +595,7 @@ export function PostQuest() {
               ) : (
                 <button type="submit" className="btn">
                   {wallet.ready
-                    ? `Post quest · ${parsed.rewardUgnot != null ? formatGNOT(parsed.rewardUgnot) : "—"} GNOT`
+                    ? parsed.rewardUgnot != null ? `Post quest · ${formatGNOT(parsed.rewardUgnot)} GNOT` : "Post quest"
                     : "Connect wallet to post"}{" "}
                   <Icon name="arrow" />
                 </button>
@@ -605,7 +605,7 @@ export function PostQuest() {
               </Link>
             </div>
             <p className="help terms-note" style={{ marginTop: 13 }}>
-              Nothing is sent until you approve the transaction in Adena — your draft stays on this
+              Nothing is sent until you approve the transaction in Adena. Your draft stays on this
               page either way.
             </p>
           </section>
@@ -621,7 +621,7 @@ export function PostQuest() {
                 NEW QUEST <span className={`mono kind-badge ${d.kind}`}>{d.kind === "slots" ? "SLOTS" : "CONTEST"}</span>
               </span>
               <div className="reward">
-                <span>{d.reward || "—"}</span>
+                <span>{d.reward || "0"}</span>
                 <small>GNOT</small>
               </div>
             </div>
@@ -648,7 +648,7 @@ export function PostQuest() {
                   ? wallet.balance != null
                     ? `${formatGNOT(wallet.balance)} GNOT`
                     : "reading…"
-                  : "— connect wallet"}
+                  : "connect wallet"}
               </b>
             </div>
             <div className="detail-row total">

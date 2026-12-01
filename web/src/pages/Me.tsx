@@ -25,7 +25,7 @@ export function Me() {
         </div>
         <h3>Connect to see your ledger</h3>
         <p>
-          Your ledger resolves your connected address — earnings, work in
+          Your ledger resolves your connected address: earnings, work in
           progress and posted quests, straight from the realm. Connect Adena,
           or open any public ledger in the meantime.
         </p>

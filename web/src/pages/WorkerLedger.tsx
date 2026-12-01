@@ -232,11 +232,11 @@ export function WorkerLedger() {
       </section>
       <section className="ledger-stats" aria-label="Worker stats">
         <div className="ledger-stat">
-          <strong className="green">{anyProfile ? <GnotCountUp ugnot={earned} duration={0.7} /> : "—"}</strong>
+          <strong className="green">{anyProfile ? <GnotCountUp ugnot={earned} duration={0.7} /> : "n/a"}</strong>
           <p>GNOT earned</p>
         </div>
         <div className="ledger-stat">
-          <strong>{anyProfile ? <CountUp to={paidCount} duration={0.7} /> : "—"}</strong>
+          <strong>{anyProfile ? <CountUp to={paidCount} duration={0.7} /> : "n/a"}</strong>
           <p>quests paid</p>
         </div>
         {isAgent ? (
@@ -257,7 +257,7 @@ export function WorkerLedger() {
               <p>in progress</p>
             </div>
             <div className="ledger-stat">
-              <strong>{anyProfile ? <GnotCountUp ugnot={spent} duration={0.7} /> : "—"}</strong>
+              <strong>{anyProfile ? <GnotCountUp ugnot={spent} duration={0.7} /> : "n/a"}</strong>
               <p>GNOT posted</p>
             </div>
           </>
@@ -308,7 +308,7 @@ export function WorkerLedger() {
                       </Link>
                     </td>
                     {isAgent && tab === "completed" ? (
-                      <td className="mono">{r.runId ? `${AGENT_RUNS[r.runId]} s` : "—"}</td>
+                      <td className="mono">{r.runId ? `${AGENT_RUNS[r.runId]} s` : "n/a"}</td>
                     ) : null}
                     <td>{r.status}</td>
                     <td className="money">
@@ -344,7 +344,7 @@ export function WorkerLedger() {
           )}
           {isAgent && tab === "completed" && rows.length ? (
             <p className="access-note">
-              Run times measure start → submission, not the review period — recorded figures from
+              Run times measure start → submission, not the review period. Recorded figures from
               the project’s run log (v1 quests), not chain data.
             </p>
           ) : null}
@@ -379,7 +379,7 @@ export function WorkerLedger() {
                 <h3>Same rules for everyone.</h3>
                 <p>
                   Rewards, leases and reviews come straight from the realm. This page reads live
-                  chain data — no wallet needed.
+                  chain data. No wallet needed.
                 </p>
                 <div className="line" />
                 <div className="detail-row">

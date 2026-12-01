@@ -339,7 +339,7 @@ function EntriesList({
   openTx: (kind: TxKind, entry: number) => void;
 }) {
   if (quest.entries.length === 0) {
-    return <p className="access-note">No entries yet — the first good work takes the prize.</p>;
+    return <p className="access-note">No entries yet. The first good work takes the prize.</p>;
   }
   return (
     <div className="slot-list">
@@ -419,7 +419,7 @@ function ProofForm({
       <h3 style={{ marginTop: 10 }}>{contest ? "Enter the contest" : "Ready for review?"}</h3>
       <p>
         {contest
-          ? "A public proof URL and a short note. Entries are final — make it count."
+          ? "A public proof URL and a short note. Entries are final. Make it count."
           : "A public proof URL and a short note are all the poster needs."}
       </p>
       <div className="form-group" style={{ marginTop: 16 }}>
@@ -558,7 +558,7 @@ function Actions({
             </button>
             <p className="fine-print">
               {canClaimSlotPayout(quest, h, me)
-                ? "The review window ended — claim your share."
+                ? "The review window ended. Claim your share."
                 : `You can claim the payout ${relativeBlocks(reviewEndSlot(quest, mySubmitted), h, bs)} (${fmtBlock(reviewEndSlot(quest, mySubmitted))}).`}
             </p>
           </>
@@ -609,9 +609,9 @@ function Actions({
           <strong>Your entry is in.</strong>
           <br />
           {quest.phase === "judging"
-            ? "Judging is open — the poster picks a winner."
+            ? "Judging is open. The poster picks a winner."
             : quest.phase === "unsettled"
-              ? "Judging lapsed — anyone can trigger the equal split."
+              ? "Judging lapsed. Anyone can trigger the equal split."
               : "The poster judges after the deadline."}
         </p>
       ) : quest.phase === "open" ? (
@@ -742,7 +742,7 @@ export function QuestDetailV2() {
         title: quest.kind === "contest" ? "Enter the contest" : "Submit proof",
         detail:
           quest.kind === "contest"
-            ? "Files your entry — entries are final once posted."
+            ? "Files your entry. Entries are final once posted."
             : "The proof URL and note are recorded on the realm. Once submitted, that share can’t be refunded.",
         build: (caller) => buildSubmit(caller, BigInt(qid), proofURL.trim(), proofNote),
         validate: () => {
@@ -754,7 +754,7 @@ export function QuestDetailV2() {
         },
         recheck: recheck((q, hh) => {
           if (q.kind === "slots") {
-            return canSubmitSlot(q, hh, me) ? null : "Your slot changed — the window may have lapsed.";
+            return canSubmitSlot(q, hh, me) ? null : "Your slot changed. The window may have lapsed.";
           }
           return enterReason(q, hh, me);
         }),
@@ -779,7 +779,7 @@ export function QuestDetailV2() {
           ? {
               title: `Reject slot ${idx + 1}`,
               detail:
-                "Reopens the slot — or refunds its share to you if the quest is already past its deadline. A short reason is recorded in the quest history.",
+                "Reopens the slot, or refunds its share to you if the quest is already past its deadline. A short reason is recorded in the quest history.",
               extra: (
                 <div className="form-group" style={{ marginTop: 16 }}>
                   <label htmlFor="reject-reason">Reason</label>
@@ -820,7 +820,7 @@ export function QuestDetailV2() {
               recheck: recheck((q, hh) =>
                 q.kind === "contest" && canAward(q, hh, me, idx)
                   ? null
-                  : "That entry can’t be awarded now — judging may have lapsed.",
+                  : "That entry can’t be awarded now. Judging may have lapsed.",
               ),
             }
           : null,
@@ -869,20 +869,20 @@ export function QuestDetailV2() {
               recheck: recheck((q, hh) =>
                 q.kind === "contest" && canTriggerSplit(q, hh)
                   ? null
-                  : "The split isn’t available — judging may still be open or a winner was picked.",
+                  : "The split isn’t available. Judging may still be open or a winner was picked.",
               ),
             }
           : slots && mySubmittedSlot(slots, me)
             ? {
                 title: "Claim payout",
-                detail: "The review window ended without a review — the realm releases your share.",
+                detail: "The review window ended without a review. The realm releases your share.",
                 amount: slots.share,
                 recipient: me || undefined,
                 build: (caller) => buildClaimPayout(caller, BigInt(qid)),
                 recheck: recheck((q, hh) =>
                   q.kind === "slots" && canClaimSlotPayout(q, hh, me)
                     ? null
-                    : "The quest changed — the payout isn’t available to you right now.",
+                    : "The quest changed. The payout isn’t available to you right now.",
                 ),
               }
             : null,
@@ -891,12 +891,12 @@ export function QuestDetailV2() {
         detail:
           quest.kind === "slots"
             ? "Returns every still-open share to you. Submitted and paid shares are unaffected."
-            : `Returns ${formatGNOT(rewardText(quest))} GNOT to you — only possible when no valid entries remain.`,
+            : `Returns ${formatGNOT(rewardText(quest))} GNOT to you, possible only when no valid entries remain.`,
         amount: rewardText(quest),
         build: (caller) => buildRefund(caller, BigInt(qid)),
         recheck: recheck((q, hh) => {
           if (q.kind === "slots") return canRefundSlots(q, hh, me) ? null : "No open shares to refund.";
-          return canRefundContest(q, hh, me) ? null : "The quest changed — a refund isn’t available.";
+          return canRefundContest(q, hh, me) ? null : "The quest changed. A refund isn’t available.";
         }),
       },
       cancel: {
@@ -904,14 +904,14 @@ export function QuestDetailV2() {
         detail:
           quest.kind === "slots"
             ? "Closes the quest and returns every open share to you."
-            : `Removes the quest and returns ${formatGNOT(rewardText(quest))} GNOT — possible only before the deadline with no entries.`,
+            : `Removes the quest and returns ${formatGNOT(rewardText(quest))} GNOT, possible only before the deadline with no entries.`,
         amount: rewardText(quest),
         build: (caller) => buildCancel(caller, BigInt(qid)),
         recheck: recheck((q, hh) => {
           if (q.kind === "slots") return canCancelSlots(q, me) ? null : "The quest is closed.";
           return canCancelContest(q, hh, me)
             ? null
-            : "Entries exist or the deadline passed — it can’t be cancelled.";
+            : "Entries exist or the deadline passed. It can’t be cancelled.";
         }),
       },
     };
@@ -927,23 +927,23 @@ export function QuestDetailV2() {
     window.setTimeout(refreshTxs, 12000);
     if (kind === "accept" || kind === "award" || kind === "split") {
       setJustPaid(true);
-      toast("Paid — the reward was released.", { kind: "success" });
+      toast("Paid. The reward was released.", { kind: "success" });
     } else if (kind === "claim") {
-      toast("Slot claimed — submit before the lease ends.", { kind: "success" });
+      toast("Slot claimed. Submit before the lease ends.", { kind: "success" });
     } else if (kind === "submit") {
       toast(
-        quest?.kind === "contest" ? "Entry filed — good luck." : "Proof submitted — the poster’s review window is open.",
+        quest?.kind === "contest" ? "Entry filed. Good luck." : "Proof submitted. The poster’s review window is open.",
         { kind: "success" },
       );
       setProofURL("");
       setProofNote("");
     } else if (kind === "reject" || kind === "disqualify") {
-      toast(kind === "reject" ? "Rejected — the slot reopened." : "Entry disqualified.", {
+      toast(kind === "reject" ? "Rejected. The slot reopened." : "Entry disqualified.", {
         kind: "success",
       });
       setRejectReason("");
     } else if (kind) {
-      toast("Done — the board has been refreshed.", { kind: "success" });
+      toast("Done. The board has been refreshed.", { kind: "success" });
     }
   }, [refresh, refreshTxs, wallet, toast, quest]);
 
@@ -1092,8 +1092,8 @@ export function QuestDetailV2() {
                     <strong>Judging is open.</strong>
                     <br />
                     The poster picks a winner for the next{" "}
-                    <RelTime target={quest.judgeEnd} h={h} blockSeconds={clock.blockSeconds} /> —
-                    after that, anyone can trigger an equal split among the valid entries.
+                    <RelTime target={quest.judgeEnd} h={h} blockSeconds={clock.blockSeconds} />.
+                    After that, anyone can trigger an equal split among the valid entries.
                   </p>
                 </div>
               ) : null}
@@ -1103,7 +1103,7 @@ export function QuestDetailV2() {
                   <p>
                     <strong>Judging lapsed without a winner.</strong>
                     <br />
-                    Anyone can trigger the payout split now — the reward divides equally among the
+                    Anyone can trigger the payout split now. The reward divides equally among the
                     valid entries and any leftover ugnot returns to the poster.
                   </p>
                 </div>
@@ -1191,16 +1191,16 @@ export function QuestDetailV2() {
                   {quest.kind === "slots" ? (
                     <p>
                       Each accepted slot pays <span className="mono">{formatGNOT(quest.share)} GNOT</span>{" "}
-                      — the reward divides into {quest.slotCount} equal shares. The poster can
+                      (the reward divides into {quest.slotCount} equal shares). The poster can
                       accept at any time and reject inside the review window; once it lapses, the
-                      worker claims the payout — whichever lands first wins.
+                      worker claims the payout, whichever lands first wins.
                     </p>
                   ) : (
                     <p>
                       The poster can award the{" "}
                       <span className="mono">{formatGNOT(quest.reward)} GNOT</span> between the
                       deadline and the end of judging. Miss that window and anyone can trigger an
-                      equal split among the valid entries — leftover ugnot goes back to the poster.
+                      equal split among the valid entries. Leftover ugnot goes back to the poster.
                     </p>
                   )}
                 </div>
@@ -1218,7 +1218,7 @@ export function QuestDetailV2() {
                         <span className="activity-dot" />
                         <div>
                           {e.action}
-                          {e.detail ? ` — ${e.detail}` : ""}
+                          {e.detail ? ` · ${e.detail}` : ""}
                           <small>
                             block {String(e.height)}
                             {tx ? (

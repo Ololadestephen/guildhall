@@ -85,11 +85,11 @@ export function Landing() {
           </div>
           <div className="hero-trust">
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-              <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.8} /> : "—"}</strong> quests paid{" "}
+              <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.8} /> : "n/a"}</strong> quests paid{" "}
               <Icon name="external" />
             </a>
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-              <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={paidSum} duration={0.8} /> GNOT</> : "—"}</strong> paid out{" "}
+              <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={paidSum} duration={0.8} /> GNOT</> : "n/a"}</strong> paid out{" "}
               <Icon name="external" />
             </a>
             <span>{CHAIN_NAME}</span>
@@ -98,7 +98,7 @@ export function Landing() {
             {state.kind === "ok"
               ? `Live from the realm · block ${h} · refreshed ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
               : state.kind === "error"
-                ? `Could not reach ${CHAIN_NAME} — trying again`
+                ? `Could not reach ${CHAIN_NAME}. Trying again`
                 : `Reading from ${CHAIN_NAME}…`}
           </div>
         </div>
@@ -146,15 +146,15 @@ export function Landing() {
               <p>The reward is already waiting. Find a quest worth your time.</p>
               <div className="mini-stats">
                 <div>
-                  <strong>{state.kind === "ok" ? <CountUpOnce to={open.length} duration={0.7} /> : "—"}</strong>
+                  <strong>{state.kind === "ok" ? <CountUpOnce to={open.length} duration={0.7} /> : "n/a"}</strong>
                   <small>Open quests</small>
                 </div>
                 <div>
-                  <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "—"}</strong>
+                  <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "n/a"}</strong>
                   <small>Locked in open quests</small>
                 </div>
                 <div>
-                  <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.7} /> : "—"}</strong>
+                  <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.7} /> : "n/a"}</strong>
                   <small>Quests paid</small>
                 </div>
               </div>
@@ -267,7 +267,7 @@ export function Landing() {
               </div>
               <h3>A deadline that works both ways.</h3>
               <p>
-                There’s time to review. Then there’s a path to payment—even if
+                There’s time to review. Then there’s a path to payment, even if
                 the poster goes quiet.
               </p>
             </Link>
@@ -426,11 +426,11 @@ export function Landing() {
                 </div>
                 <div className="terminal-metrics">
                   <div>
-                    <strong>{state.kind === "ok" ? formatGNOT(agentEarned) : "—"}</strong>
+                    <strong>{state.kind === "ok" ? formatGNOT(agentEarned) : "n/a"}</strong>
                     <span>GNOT earned</span>
                   </div>
                   <div>
-                    <strong>{state.kind === "ok" ? String(agentPaidCount) : "—"}</strong>
+                    <strong>{state.kind === "ok" ? String(agentPaidCount) : "n/a"}</strong>
                     <span>Quests paid</span>
                   </div>
                   <div>
@@ -451,7 +451,7 @@ export function Landing() {
                   );
                 })}
                 <p className="terminal-note">
-                  Recorded Onyx run results — times are start → submit, kept
+                  Recorded Onyx run results. Times are start → submit, kept
                   from the project’s run log; rewards are read from the realm.
                 </p>
               </div>

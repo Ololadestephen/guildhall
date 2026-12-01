@@ -84,11 +84,11 @@ export function Board() {
           <p>Find a notice worth your time. The reward is already locked.</p>
           <div className="board-meta">
             <span>
-              <strong>{state.kind === "ok" ? <CountUp to={openCount} duration={0.7} /> : "—"}</strong> open quests
+              <strong>{state.kind === "ok" ? <CountUp to={openCount} duration={0.7} /> : "n/a"}</strong> open quests
             </span>
             <span>
               <strong className="mono">
-                {state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "—"}
+                {state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "n/a"}
               </strong>{" "}
               locked
             </span>
@@ -126,7 +126,7 @@ export function Board() {
                 onClick={() => setParam("status", t.key === "open" ? "" : t.key)}
               >
                 {t.label}
-                <span>{state.kind === "ok" ? counts.get(t.key) ?? 0 : "—"}</span>
+                <span>{state.kind === "ok" ? counts.get(t.key) ?? 0 : "n/a"}</span>
               </button>
             ))}
           </div>
