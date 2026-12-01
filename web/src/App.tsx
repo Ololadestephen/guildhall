@@ -22,11 +22,27 @@ const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Age
 // (back/forward) defers to the browser's scroll restoration. Instant scroll —
 // no animation, so reduced motion needs no special case.
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const navType = useNavigationType();
   useEffect(() => {
-    if (navType !== "POP") window.scrollTo(0, 0);
-  }, [pathname, navType]);
+    if (navType === "POP") return;
+    if (!hash) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    // A hash navigation (e.g. /about#money from the footer) scrolls to the
+    // target instead. Lazy routes mount it a tick late, so retry briefly.
+    const id = decodeURIComponent(hash.slice(1));
+    let tries = 0;
+    let timer = 0;
+    const tick = () => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView();
+      else if (++tries < 40) timer = window.setTimeout(tick, 50);
+    };
+    timer = window.setTimeout(tick, 0);
+    return () => window.clearTimeout(timer);
+  }, [pathname, hash, navType]);
   return null;
 }
 
