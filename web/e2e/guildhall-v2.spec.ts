@@ -318,6 +318,23 @@ test("(d) post page: kind cards, timing presets and the merged sidebar", async (
   await page.getByRole("radio", { name: /Several workers/ }).click();
   await expect(page.locator("#post-slots")).toBeVisible();
 
+  // Defaults land on preset chips: review 1 day, lease 6 hours, deadline 7 days.
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Review window" })
+      .getByRole("radio", { name: "1 day" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Claim lease" })
+      .getByRole("radio", { name: "6 hours" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Quest deadline" })
+      .getByRole("radio", { name: "7 days" }),
+  ).toHaveAttribute("aria-checked", "true");
+
   // Custom reveals the blocks input for a timing field.
   const deadline = page.getByRole("radiogroup", { name: "Quest deadline" });
   await expect(page.locator("#post-deadline")).toHaveCount(0);
