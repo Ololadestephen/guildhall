@@ -34,8 +34,10 @@ async function signAndConfirm(page: Page, { ack = false }: { ack?: boolean } = {
 
 async function workerClaimAndSubmit(page: Page, id: number, proof: string) {
   await openQuest(page, id);
-  await page.getByRole("button", { name: "Claim a slot" }).click();
+  await page.locator(".action-area").getByRole("button", { name: "Claim a slot" }).click();
   await signAndConfirm(page);
+  // A worker holding a claimed slot sees the Submit form directly.
+  await expect(page.locator("#proof-form")).toBeVisible({ timeout: 20_000 });
   await page.locator("#proof-url").fill(proof);
   await page.locator("#proof-note").fill("e2e work");
   await page.getByRole("button", { name: "Submit proof" }).click();
@@ -44,7 +46,13 @@ async function workerClaimAndSubmit(page: Page, id: number, proof: string) {
 
 async function workerEnter(page: Page, id: number, proof: string) {
   await openQuest(page, id);
-  await page.getByRole("link", { name: /Enter this contest/ }).click();
+  // The entry form is hidden until the primary button is clicked.
+  await expect(page.locator("#proof-form")).toHaveCount(0);
+  await page
+    .locator(".action-area")
+    .getByRole("button", { name: /Enter this contest/ })
+    .click();
+  await expect(page.locator("#proof-form")).toBeVisible({ timeout: 10_000 });
   await page.locator("#proof-url").fill(proof);
   await page.locator("#proof-note").fill("e2e entry");
   await page.getByRole("button", { name: "File your entry" }).click();
@@ -213,6 +221,28 @@ test("(c) board shows kind badges + occupancy; legacy page keeps v1 actions", as
     await expect(page.locator(".quest-topline .pill")).toBeVisible({ timeout: 20_000 });
     await page.locator(".activity").scrollIntoViewIfNeeded();
     await expect(page.locator(".activity-row").first()).toBeVisible({ timeout: 10_000 });
+
+    // Tidied layout: no connect banner, friendly breadcrumb, slim sidebar.
+    await expect(page.locator(".banner")).toHaveCount(0);
+    await expect(page.locator(".breadcrumb")).toContainText("Quest #");
+    const panel = page.locator(".reward-panel");
+    await expect(panel).not.toContainText("Network");
+    await expect(panel).not.toContainText("Status");
+
+    // Disconnected viewer: the primary button opens the connect dialog.
+    const area = page.locator(".action-area");
+    const primary = area
+      .getByRole("button", { name: kind === "slots" ? /Claim a slot/ : /Enter this contest/ })
+      .first();
+    if (await primary.count()) {
+      await primary.click();
+      await expect(page.locator(".modal").getByRole("heading")).toBeVisible({ timeout: 10_000 });
+      await page.getByRole("button", { name: "Keep browsing" }).click();
+      await expect(page.locator(".modal")).toHaveCount(0);
+      // The entry/claim form stays hidden for a disconnected viewer.
+      await expect(page.locator("#proof-form")).toHaveCount(0);
+    }
+
     await page.goBack();
     await expect(page.locator(".notice-grid").first()).toBeVisible({ timeout: 20_000 });
   }
