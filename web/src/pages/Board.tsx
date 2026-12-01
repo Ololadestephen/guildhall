@@ -1,6 +1,7 @@
 // Quest board: search + status tabs with counts (filters in the URL),
 // two-column notice grid, trust rail. Reads live; poll 8 s.
 
+import { CHAIN_NAME } from "../chain/config";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
@@ -93,7 +94,7 @@ export function Board() {
               locked
             </span>
             <span>
-              <i className="dot" /> Onyx testnet
+              <i className="dot" /> {CHAIN_NAME}
             </span>
           </div>
         </div>
@@ -165,8 +166,8 @@ export function Board() {
           </div>
           <p className="board-count">
             {state.kind === "ok"
-              ? `Showing ${shown.length} ${shown.length === 1 ? "quest" : "quests"} · live from Onyx · block ${h}`
-              : "Reading from Onyx…"}
+              ? `Showing ${shown.length} ${shown.length === 1 ? "quest" : "quests"} · live from ${CHAIN_NAME} · block ${h}`
+              : `Reading from ${CHAIN_NAME}…`}
           </p>
           {state.kind === "ok" && state.stale ? <StaleNote /> : null}
           {legacy.kind === "ok" && legacy.data.quests.length > 0 ? (
