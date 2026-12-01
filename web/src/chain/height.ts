@@ -57,3 +57,34 @@ export function observedBlockTime(prev: ChainTime | null, next: ChainTime): numb
   if (secs < 0.5 || secs > 60) return FALLBACK_BLOCK_SECONDS;
   return secs;
 }
+
+// "~40 min" / "~2 h" / "~3 days" — coarse human duration for a block span.
+export function blocksToDuration(blocks: bigint | number, blockSeconds: number): string {
+  const n = typeof blocks === "bigint" ? Number(blocks) : blocks;
+  const mins = Math.round((Math.max(0, n) * blockSeconds) / 60);
+  if (mins < 90) return `~${Math.max(1, mins)} min`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `~${Math.max(1, hours)} h`;
+  const days = Math.max(1, Math.round(hours / 24));
+  return `~${days} day${days === 1 ? "" : "s"}`;
+}
+
+// Estimated wall time a chain height lands, projected from a status sample.
+export function blockToTime(target: bigint, sample: ChainTime, blockSeconds: number): Date {
+  const ms = (Number(target) - Number(sample.height)) * blockSeconds * 1000;
+  return new Date(sample.at.getTime() + ms);
+}
+
+// "Dec 4, ~20:00" — local wall time, approximate by construction.
+export function formatLocalTime(d: Date): string {
+  const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${date}, ~${time}`;
+}
+
+// "in ~3 days" when the target height is ahead, "~2 h ago" when behind.
+export function relativeBlocks(target: bigint, now: bigint, blockSeconds: number): string {
+  const diff = target - now;
+  if (diff > 0n) return `in ${blocksToDuration(diff, blockSeconds)}`;
+  return `${blocksToDuration(-diff, blockSeconds)} ago`;
+}

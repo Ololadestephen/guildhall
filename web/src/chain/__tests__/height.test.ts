@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  blocksToDuration,
+  blockToTime,
   estimateHeight,
   FALLBACK_BLOCK_SECONDS,
+  formatLocalTime,
   observedBlockTime,
+  relativeBlocks,
   type ChainTime,
 } from "../height";
 
@@ -58,5 +62,42 @@ describe("observedBlockTime", () => {
     expect(observedBlockTime(a, sample(101n, "2026-11-25T00:01:40Z", 0))).toBe(
       FALLBACK_BLOCK_SECONDS,
     );
+  });
+});
+
+describe("blocksToDuration", () => {
+  it("formats minutes, hours and days with a floor of one", () => {
+    expect(blocksToDuration(12, 3.3)).toBe("~1 min");
+    expect(blocksToDuration(1100, 3.3)).toBe("~61 min"); // 90-min cutoff stays minutes
+    expect(blocksToDuration(1100, 6)).toBe("~2 h");
+    expect(blocksToDuration(26182, 3.3)).toBe("~1 day");
+    expect(blocksToDuration(26182 * 3, 3.3)).toBe("~3 days");
+  });
+  it("accepts bigint and clamps negative spans", () => {
+    expect(blocksToDuration(0n, 3.3)).toBe("~1 min");
+    expect(blocksToDuration(-50, 3.3)).toBe("~1 min");
+  });
+});
+
+describe("blockToTime + formatLocalTime", () => {
+  it("projects a future height onto the sample's clock", () => {
+    const s = sample(1000n, "2026-11-25T12:00:00Z", 0);
+    const t = blockToTime(1010n, s, 3.3); // 33 s later
+    expect(t.toISOString()).toBe("2026-11-25T12:00:33.000Z");
+    const past = blockToTime(990n, s, 3.3);
+    expect(past.toISOString()).toBe("2026-11-25T11:59:27.000Z");
+  });
+  it("renders 'Mon d, ~HH:MM' local time", () => {
+    const s = sample(1000n, "2026-11-25T12:00:00Z", 0);
+    const t = blockToTime(1000n, s, 3.3);
+    expect(formatLocalTime(t)).toMatch(/Nov 25, ~\d{2}:\d{2}/);
+  });
+});
+
+describe("relativeBlocks", () => {
+  it("phrases future targets as 'in ~…' and past as '~… ago'", () => {
+    expect(relativeBlocks(2400n, 1000n, 3.3)).toBe("in ~77 min");
+    expect(relativeBlocks(1000n, 3400n, 3.3)).toBe("~2 h ago");
+    expect(relativeBlocks(1000n, 1000n, 3.3)).toBe("~1 min ago");
   });
 });
