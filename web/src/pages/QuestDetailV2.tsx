@@ -67,7 +67,7 @@ import {
   WorkerLink,
   addrLabel,
 } from "../components/common";
-import { CodeBlock } from "../components/common";
+import { CodeBlock, PayoutExplainer } from "../components/common";
 import { TransactionDialog, type TxRequest } from "../components/TransactionDialog";
 import {
   buildAccept,
@@ -1184,27 +1184,12 @@ export function QuestDetailV2() {
                   ) : null}
                 </div>
               ) : null}
-              <div className="callout rules-box">
-                <Icon name="shield" />
-                <div>
-                  <div className="eyebrow">HOW PAYOUT WORKS</div>
-                  {quest.kind === "slots" ? (
-                    <p>
-                      Each accepted slot pays <span className="mono">{formatGNOT(quest.share)} GNOT</span>{" "}
-                      (the reward divides into {quest.slotCount} equal shares). The poster can
-                      accept at any time and reject inside the review window; once it lapses, the
-                      worker claims the payout, whichever lands first wins.
-                    </p>
-                  ) : (
-                    <p>
-                      The poster can award the{" "}
-                      <span className="mono">{formatGNOT(quest.reward)} GNOT</span> between the
-                      deadline and the end of judging. Miss that window and anyone can trigger an
-                      equal split among the valid entries. Leftover ugnot goes back to the poster.
-                    </p>
-                  )}
-                </div>
-              </div>
+              <PayoutExplainer
+                kind={quest.kind}
+                share={quest.kind === "slots" ? quest.share : null}
+                slotCount={quest.kind === "slots" ? quest.slotCount : null}
+                reward={quest.kind === "contest" ? quest.reward : null}
+              />
               <AgentCard quest={quest} />
               <section className="activity">
                 <div className="eyebrow">QUEST ACTIVITY</div>

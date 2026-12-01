@@ -3,6 +3,7 @@
 import { Link } from "react-router-dom";
 import { ContractStatus } from "../chain/rules";
 import { AGENT_ADDRESS, CHAIN_NAME } from "../chain/config";
+import { formatGNOT } from "../chain/amount";
 import { useToast } from "../app/toast";
 import { Icon } from "./icons";
 
@@ -126,6 +127,49 @@ export function NotConnectedBanner() {
       <div>
         <strong>Your wallet is not connected</strong>
         <p>You can explore Guildhall. Connect Adena to sign a transaction.</p>
+      </div>
+    </div>
+  );
+}
+
+// "How payout works" callout shared by the quest page and the post form.
+export function PayoutExplainer({
+  kind,
+  share = null,
+  slotCount = null,
+  reward = null,
+}: {
+  kind: "slots" | "contest";
+  share?: bigint | null;
+  slotCount?: number | null;
+  reward?: bigint | null;
+}) {
+  return (
+    <div className="callout rules-box">
+      <Icon name="shield" />
+      <div>
+        <div className="eyebrow">HOW PAYOUT WORKS</div>
+        {kind === "slots" ? (
+          <p>
+            {share != null && slotCount != null ? (
+              <>
+                Each accepted slot pays <span className="mono">{formatGNOT(share)} GNOT</span>{" "}
+                (the reward divides into {slotCount} equal shares).{" "}
+              </>
+            ) : (
+              <>The reward divides into equal shares, one per accepted slot. </>
+            )}
+            The poster can accept at any time and reject inside the review window; once it lapses,
+            the worker claims the payout, whichever lands first wins.
+          </p>
+        ) : (
+          <p>
+            The poster can award the{" "}
+            {reward != null ? <span className="mono">{formatGNOT(reward)} GNOT</span> : "reward"}{" "}
+            between the deadline and the end of judging. Miss that window and anyone can trigger an
+            equal split among the valid entries. Leftover ugnot goes back to the poster.
+          </p>
+        )}
       </div>
     </div>
   );
