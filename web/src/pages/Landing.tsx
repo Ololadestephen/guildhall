@@ -85,11 +85,11 @@ export function Landing() {
           </div>
           <div className="hero-trust">
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-              <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.8} /> : "n/a"}</strong> quests paid{" "}
+              <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.8} /> : "…"}</strong> quests paid{" "}
               <Icon name="external" />
             </a>
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
-              <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={paidSum} duration={0.8} /> GNOT</> : "n/a"}</strong> paid out{" "}
+              <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={paidSum} duration={0.8} /> GNOT</> : "…"}</strong> paid out{" "}
               <Icon name="external" />
             </a>
             <span>{CHAIN_NAME}</span>
@@ -146,15 +146,15 @@ export function Landing() {
               <p>The reward is already waiting. Find a quest worth your time.</p>
               <div className="mini-stats">
                 <div>
-                  <strong>{state.kind === "ok" ? <CountUpOnce to={open.length} duration={0.7} /> : "n/a"}</strong>
+                  <strong>{state.kind === "ok" ? <CountUpOnce to={open.length} duration={0.7} /> : "…"}</strong>
                   <small>Open quests</small>
                 </div>
                 <div>
-                  <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "n/a"}</strong>
+                  <strong>{state.kind === "ok" ? <><GnotCountUp ugnot={openSum} duration={0.7} /> GNOT</> : "…"}</strong>
                   <small>Locked in open quests</small>
                 </div>
                 <div>
-                  <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.7} /> : "n/a"}</strong>
+                  <strong>{state.kind === "ok" ? <CountUpOnce to={paidCount} duration={0.7} /> : "…"}</strong>
                   <small>Quests paid</small>
                 </div>
               </div>
@@ -426,11 +426,11 @@ export function Landing() {
                 </div>
                 <div className="terminal-metrics">
                   <div>
-                    <strong>{state.kind === "ok" ? formatGNOT(agentEarned) : "n/a"}</strong>
+                    <strong>{state.kind === "ok" ? formatGNOT(agentEarned) : "…"}</strong>
                     <span>GNOT earned</span>
                   </div>
                   <div>
-                    <strong>{state.kind === "ok" ? String(agentPaidCount) : "n/a"}</strong>
+                    <strong>{state.kind === "ok" ? String(agentPaidCount) : "…"}</strong>
                     <span>Quests paid</span>
                   </div>
                   <div>
