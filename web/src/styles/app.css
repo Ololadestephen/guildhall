@@ -425,6 +425,9 @@ small.time-sub {
   .kind-cards {
     grid-template-columns: 1fr;
   }
+  .timing-cols {
+    grid-template-columns: 1fr;
+  }
   .post-preview .notice {
     display: flex;
   }

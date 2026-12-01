@@ -81,9 +81,9 @@ const DEFAULTS: Draft = {
   slots: "1",
   maxEntries: "5",
   lease: "600",
-  leaseSel: "custom",
+  leaseSel: "6h",
   review: "1200",
-  reviewSel: "custom",
+  reviewSel: "1d",
   deadline: "",
   deadlineSel: "7d",
   ack: false,
@@ -609,7 +609,7 @@ export function PostQuest() {
             <h3>
               <span>04</span>Timing
             </h3>
-            <div className="two-cols">
+            <div className="two-cols timing-cols">
               <TimingField
                 id="post-review"
                 label={d.kind === "contest" ? "Judging window" : "Review window"}
