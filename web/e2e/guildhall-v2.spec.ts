@@ -3,16 +3,7 @@
 // Serial: one chain, shared board.
 
 import { expect, test, type Page } from "@playwright/test";
-import {
-  addressOf,
-  advanceToHeight,
-  balanceOf,
-  chainHeight,
-  seedContest,
-  seedQuest,
-  LEGACY_REALM,
-  REALM,
-} from "./chain";
+import { addressOf, advanceToHeight, balanceOf, chainHeight, seedQuest } from "./chain";
 import { injectAdena } from "./adena";
 
 async function openQuest(page: Page, id: number) {
@@ -269,4 +260,26 @@ test("(c) board shows kind badges + occupancy; legacy page keeps v1 actions", as
   await expect(legacy.locator("summary")).toContainText("v1", { timeout: 20_000 });
   await legacy.locator("summary").click();
   await expect(legacy.getByRole("link").first()).toHaveAttribute("href", /\/v1\/quests\/\d+/);
+});
+
+test("(d) skip link only appears on keyboard focus", async ({ page }) => {
+  await page.goto("/quests");
+  const href = await page.locator(".notice-card").first().getAttribute("href");
+  await page.goto(href!);
+  await expect(page.locator(".quest-topline .pill")).toBeVisible({ timeout: 20_000 });
+
+  // Off-screen on a fresh load — a mouse click must not reveal it.
+  await expect(page.locator(".skip")).not.toBeInViewport();
+  await page.locator(".quest-title h1").click();
+  await expect(page.locator(".skip")).not.toBeInViewport();
+
+  // Fresh keyboard focus from the page start lands on it and reveals it.
+  await page.reload();
+  await expect(page.locator(".quest-topline .pill")).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".skip")).toBeInViewport();
+
+  // Clicking with the mouse moves focus off it again.
+  await page.locator(".quest-title h1").click();
+  await expect(page.locator(".skip")).not.toBeInViewport();
 });

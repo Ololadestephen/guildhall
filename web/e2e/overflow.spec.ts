@@ -9,7 +9,7 @@ async function expectNoHScroll(page: Page, route: string, w: number) {
   const m = await page.evaluate(() => {
     const de = document.documentElement;
     const wide: string[] = [];
-    for (const el of document.querySelectorAll("*")) {
+    for (const el of Array.from(document.querySelectorAll("*"))) {
       const r = el.getBoundingClientRect();
       if (r.right > de.clientWidth + 1 && r.width > 4) {
         const c = typeof el.className === "string" ? el.className.split(" ")[0] : "";
