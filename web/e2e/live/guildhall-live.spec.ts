@@ -157,7 +157,7 @@ test("live A: post → claim → submit → accept pays the worker", async ({ br
         adenaP,
         "A",
         "UI live check: accept path",
-        "Automated UI check on Onyx: post, claim, submit, accept. No real work needed — " +
+        "Automated UI check on Onyx: post, claim, submit, accept. No real work needed; " +
           "the proof is a link to the claim tx on Gnoscan.",
         "100",
       );
@@ -205,7 +205,7 @@ test("live A: post → claim → submit → accept pays the worker", async ({ br
   await ctxW.close();
 });
 
-test("live C: auto-payout — ClaimPayout appears for the worker only, after ReviewEnd", async ({
+test("live C: auto-payout: ClaimPayout appears for the worker only, after ReviewEnd", async ({
   browser,
 }) => {
   test.setTimeout(15 * 60_000);

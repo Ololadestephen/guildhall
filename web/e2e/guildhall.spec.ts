@@ -277,7 +277,7 @@ test("(g) poster rejects with a reason → quest reopens, worker cleared", async
   const h = await chainHeight();
   const id = await seedQuest("poster", {
     title: "E2E reject flow",
-    spec: "Worker submits, poster rejects — the notice goes back on the board.",
+    spec: "Worker submits, poster rejects; the notice goes back on the board.",
     lease: 600,
     review: 1200,
     deadline: h + 20000,
@@ -413,7 +413,7 @@ test("rejected signature: friendly top-right toast, auto-dismiss, hover pauses",
   await modal.getByRole("button", { name: "Sign with Adena" }).click();
   await expect(modal.getByRole("heading", { name: "Nothing was sent" })).toBeVisible();
 
-  const toastEl = page.locator(".toast", { hasText: "No worries — nothing was sent." });
+  const toastEl = page.locator(".toast", { hasText: "No worries. Nothing was sent." });
   await expect(toastEl).toBeVisible();
   // The stack itself is pinned top-right under the header; other toasts may
   // legitimately sit above ours, so assert on the stack, not the item's y.

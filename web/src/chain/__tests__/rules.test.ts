@@ -43,7 +43,7 @@ function quest(over: Partial<Quest> = {}): Quest {
   };
 }
 
-describe("statusAt — stale claims read as Open", () => {
+describe("statusAt: stale claims read as Open", () => {
   const claimed = quest({
     status: ContractStatus.Claimed,
     worker: WORKER,
@@ -101,7 +101,7 @@ describe("canSubmit", () => {
     expect(canSubmit(claimed, 1n, OTHER)).toBe(false);
     expect(canSubmit(claimed, 1n, POSTER)).toBe(false);
   });
-  it("rejects an expired (stale) claim — stored status rules, not effective", () => {
+  it("rejects an expired (stale) claim; stored status rules, not effective", () => {
     // A stale claim reads Open; the worker can no longer submit.
     const q = quest({ status: ContractStatus.Claimed, worker: WORKER, leaseEnd: 10n });
     expect(canSubmit(q, 11n, WORKER)).toBe(false);

@@ -51,10 +51,10 @@ describe("friendlyError (wallet)", () => {
   });
   it("prefers type copy over code copy and keeps rejections neutral", () => {
     expect(friendlyError(new WalletError("x", 4000, "TRANSACTION_REJECTED")).title).toBe(
-      "No worries — nothing was sent.",
+      "No worries. Nothing was sent.",
     );
     expect(friendlyError(new WalletError("x", 4000, "SIGN_REJECTED")).title).toBe(
-      "No worries — nothing was sent.",
+      "No worries. Nothing was sent.",
     );
     expect(friendlyError(new WalletError("x", 4001, "NETWORK_TIMEOUT")).title).toMatch(/timed out/);
   });
@@ -84,7 +84,7 @@ describe("friendlyError (wallet)", () => {
 describe("realmErrorCopy (guild.Err* log strings)", () => {
   it("maps the common guard failures", () => {
     expect(realmErrorCopy("guild: quest is not open")!.title).toBe(
-      "Someone else got there first — this quest is no longer open.",
+      "Someone else got there first. This quest is no longer open.",
     );
     expect(realmErrorCopy("guild: caller is not the poster")!.title).toMatch(/poster/);
     expect(realmErrorCopy("guild: poster cannot claim their own quest")!.title).toMatch(/own quest/);
