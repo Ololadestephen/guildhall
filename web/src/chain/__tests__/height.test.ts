@@ -7,6 +7,7 @@ import {
   formatLocalTime,
   observedBlockTime,
   relativeBlocks,
+  secondsToBlocks,
   type ChainTime,
 } from "../height";
 
@@ -99,5 +100,14 @@ describe("relativeBlocks", () => {
     expect(relativeBlocks(2400n, 1000n, 3.3)).toBe("in ~77 min");
     expect(relativeBlocks(1000n, 3400n, 3.3)).toBe("~2 h ago");
     expect(relativeBlocks(1000n, 1000n, 3.3)).toBe("~1 min ago");
+  });
+});
+
+describe("secondsToBlocks", () => {
+  it("converts preset durations at the observed block time", () => {
+    expect(secondsToBlocks(3600, 3.3)).toBe(1091n);
+    expect(secondsToBlocks(86400, 3.3)).toBe(26182n);
+    expect(secondsToBlocks(604800, 1)).toBe(604800n);
+    expect(secondsToBlocks(10, 60)).toBe(1n); // never below one block
   });
 });

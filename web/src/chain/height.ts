@@ -88,3 +88,8 @@ export function relativeBlocks(target: bigint, now: bigint, blockSeconds: number
   if (diff > 0n) return `in ${blocksToDuration(diff, blockSeconds)}`;
   return `${blocksToDuration(-diff, blockSeconds)} ago`;
 }
+
+// Seconds to blocks at the observed block time (post-form presets).
+export function secondsToBlocks(seconds: number, blockSeconds: number): bigint {
+  return BigInt(Math.max(1, Math.round(seconds / blockSeconds)));
+}
