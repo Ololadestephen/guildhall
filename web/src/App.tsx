@@ -38,7 +38,7 @@ export default function App() {
         <ToastProvider>
           <WalletProvider>
             <Shell>
-              <Suspense fallback={<div style={{ minHeight: "60vh" }} />}>
+              <Suspense fallback={<div style={{ minHeight: "100vh" }} />}>
                 <Routes>
                   <Route path="/" element={<Landing />} />
                   <Route path="/quests" element={<Board />} />

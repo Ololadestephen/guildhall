@@ -245,3 +245,94 @@ html{background:var(--paper)}body{font-size:14px;line-height:1.7}h1,h2,h3,h4{fon
 .legacy-board .notice-grid {
   margin-top: 14px;
 }
+.journey-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+.journey-line .j-sep {
+  opacity: 0.4;
+}
+.journey-line .j-step.done {
+  color: var(--muted);
+}
+.journey-line .j-step.current {
+  color: var(--green);
+  font-weight: 600;
+}
+.quest-body p.quest-spec {
+  font-size: 15px;
+  color: var(--ink);
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.action-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 28px 0 8px;
+}
+.action-area > .btn {
+  align-self: flex-start;
+  min-width: 210px;
+}
+.action-area .fine-print {
+  text-align: left;
+  margin: 0 !important;
+}
+.reward-panel.quest-side {
+  position: sticky;
+  top: 104px;
+  align-self: start;
+}
+.time-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.time-sub {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+small.time-sub {
+  display: inline;
+}
+.rules-box .eyebrow {
+  margin-bottom: 7px;
+}
+.rules-box p {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.text-link.agent-scroll {
+  margin-top: 14px;
+  font-size: 11px;
+  background: none;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .reward-panel.quest-side {
+    position: static;
+  }
+}
+.quest-empty {
+  min-height: 80vh;
+}
+.sk-quest-title {
+  min-height: 128px;
+}
+@media (max-width: 760px) {
+  .sk-quest-title {
+    min-height: 111px;
+  }
+}

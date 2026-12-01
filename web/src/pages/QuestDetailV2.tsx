@@ -3,7 +3,7 @@
 // judging-window countdown. The action panel is driven by rulesV2 mirrors
 // of the p/guildv1 guards.
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
 import { useChainClock } from "../app/chainTime";
@@ -39,7 +39,14 @@ import {
   validEntries,
 } from "../chain/rulesV2";
 import { MaxNote, MaxURL, byteLen } from "../chain/rules";
-import { fetchChainTime } from "../chain/height";
+import {
+  blocksToDuration,
+  blockToTime,
+  fetchChainTime,
+  formatLocalTime,
+  relativeBlocks,
+  type ChainTime,
+} from "../chain/height";
 import { CHAIN_NAME } from "../chain/config";
 import { gnoCallSnippet, questAgentPrompt } from "../chain/agentPrompt";
 import { formatGNOT } from "../chain/amount";
@@ -55,7 +62,6 @@ import AnimatedList, { type AnimatedListItem } from "../components/reactbits/Ani
 import SpotlightCard from "../components/reactbits/SpotlightCard";
 import { GnotCountUp } from "../components/GnotCountUp";
 import {
-  NotConnectedBanner,
   ReadError,
   StateBox,
   WorkerLink,
@@ -119,9 +125,8 @@ function slotPill(s: SlotStatus) {
   return <span className={`pill ${cls}`}>{s === "free" ? "Open" : s[0].toUpperCase() + s.slice(1)}</span>;
 }
 
-function estMinutes(blocks: bigint, blockSeconds: number): string {
-  const mins = (Number(blocks) * blockSeconds) / 60;
-  return `~${Math.max(1, Math.round(mins))} minutes`;
+function fmtBlock(h: bigint): string {
+  return `block ${Number(h).toLocaleString("en-US")}`;
 }
 
 function rewardText(q: QuestViewV2): bigint {
@@ -171,10 +176,60 @@ function PaidAmount({ value, play }: { value: bigint; play: boolean }) {
   );
 }
 
+// ── human time ───────────────────────────────────────────────────────
+
+// "in ~40 min" / "~2 h ago" plus the raw block in small muted text.
+function RelTime({
+  target,
+  h,
+  blockSeconds,
+}: {
+  target: bigint;
+  h: bigint;
+  blockSeconds: number;
+}) {
+  return (
+    <>
+      {relativeBlocks(target, h, blockSeconds)}{" "}
+      <small className="time-sub">({fmtBlock(target)})</small>
+    </>
+  );
+}
+
+// Sidebar date: absolute local estimate when future, relative when past,
+// raw block underneath.
+function SideDate({
+  label,
+  target,
+  h,
+  clock,
+}: {
+  label: string;
+  target: bigint;
+  h: bigint;
+  clock: { sample: ChainTime | null; blockSeconds: number };
+}) {
+  const past = target <= h;
+  const when = past
+    ? `closed ${relativeBlocks(target, h, clock.blockSeconds)}`
+    : clock.sample
+      ? formatLocalTime(blockToTime(target, clock.sample, clock.blockSeconds))
+      : relativeBlocks(target, h, clock.blockSeconds);
+  return (
+    <div className="detail-row">
+      <span>{label}</span>
+      <b className="time-cell">
+        {when}
+        <small className="time-sub">{fmtBlock(target)}</small>
+      </b>
+    </div>
+  );
+}
+
 function AgentCard({ quest }: { quest: QuestViewV2 }) {
   const workable = quest.phase === "open";
   return (
-    <details className="agent-card">
+    <details className="agent-card" id="agent-section">
       <summary>Have an agent work this quest</summary>
       {workable ? (
         <>
@@ -202,11 +257,13 @@ function AgentCard({ quest }: { quest: QuestViewV2 }) {
 function SlotsTable({
   quest,
   h,
+  bs,
   me,
   openTx,
 }: {
   quest: SlotsQuestViewV2;
   h: bigint;
+  bs: number;
   me: string;
   openTx: (kind: TxKind, slot: number) => void;
 }) {
@@ -228,7 +285,9 @@ function SlotsTable({
           {s.status === "claimed" ? (
             <div className="detail-row">
               <span>Lease ends</span>
-              <b className="mono">block {String(s.leaseEnd)}</b>
+              <b>
+                <RelTime target={s.leaseEnd} h={h} blockSeconds={bs} />
+              </b>
             </div>
           ) : null}
           {s.proofURL ? (
@@ -329,16 +388,85 @@ function EntriesList({
   );
 }
 
+// ── proof / entry form ───────────────────────────────────────────────
+
+function ProofForm({
+  mode,
+  proofURL,
+  proofNote,
+  setProofURL,
+  setProofNote,
+  onSubmit,
+}: {
+  mode: "slots" | "contest";
+  proofURL: string;
+  proofNote: string;
+  setProofURL: (v: string) => void;
+  setProofNote: (v: string) => void;
+  onSubmit: () => void;
+}) {
+  const contest = mode === "contest";
+  return (
+    <form
+      id="proof-form"
+      className="proof-box"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <div className="eyebrow">{contest ? "YOUR ENTRY" : "YOUR SUBMISSION"}</div>
+      <h3 style={{ marginTop: 10 }}>{contest ? "Enter the contest" : "Ready for review?"}</h3>
+      <p>
+        {contest
+          ? "A public proof URL and a short note. Entries are final — make it count."
+          : "A public proof URL and a short note are all the poster needs."}
+      </p>
+      <div className="form-group" style={{ marginTop: 16 }}>
+        <label htmlFor="proof-url">Proof URL</label>
+        <input
+          id="proof-url"
+          className="input"
+          type="url"
+          required
+          placeholder="https://…"
+          value={proofURL}
+          onChange={(e) => setProofURL(e.target.value)}
+        />
+        <p className="help">http/https only · at most {MaxURL} bytes.</p>
+      </div>
+      <div className="form-group">
+        <label htmlFor="proof-note">Note for the poster (optional)</label>
+        <textarea
+          id="proof-note"
+          className="input"
+          rows={3}
+          value={proofNote}
+          onChange={(e) => setProofNote(e.target.value)}
+        />
+        <p className="help">At most {MaxNote} bytes.</p>
+      </div>
+      <button type="submit" className="btn full">
+        {contest ? "File your entry" : "Submit proof"} <Icon name="arrow" />
+      </button>
+    </form>
+  );
+}
+
 // ── viewer actions ───────────────────────────────────────────────────
 
 function Actions({
   quest,
   h,
+  bs,
   openTx,
+  onEnter,
 }: {
   quest: QuestViewV2;
   h: bigint;
+  bs: number;
   openTx: (kind: TxKind, idx?: number) => void;
+  onEnter: () => void;
 }) {
   const wallet = useWallet();
   const me = wallet.address ?? "";
@@ -431,7 +559,7 @@ function Actions({
             <p className="fine-print">
               {canClaimSlotPayout(quest, h, me)
                 ? "The review window ended — claim your share."
-                : `You can claim the payout after block ${String(reviewEndSlot(quest, mySubmitted))}.`}
+                : `You can claim the payout ${relativeBlocks(reviewEndSlot(quest, mySubmitted), h, bs)} (${fmtBlock(reviewEndSlot(quest, mySubmitted))}).`}
             </p>
           </>
         ) : (
@@ -488,17 +616,9 @@ function Actions({
         </p>
       ) : quest.phase === "open" ? (
         <>
-          <a
-            href="#proof-form"
-            className="btn full"
-            onClick={(e) => {
-              e.preventDefault();
-              document.getElementById("proof-form")?.scrollIntoView({ behavior: "smooth" });
-              document.getElementById("proof-url")?.focus();
-            }}
-          >
+          <button type="button" className="btn full" onClick={onEnter}>
             Enter this contest <Icon name="arrow" />
-          </a>
+          </button>
           {why && !canEnter(quest, h, me) ? <p className="fine-print">{why}</p> : null}
         </>
       ) : null}
@@ -548,10 +668,40 @@ export function QuestDetailV2() {
 
   const [txKind, setTxKind] = useState<{ kind: TxKind; idx: number } | null>(null);
   const [justPaid, setJustPaid] = useState(false);
+  const [entryFormOpen, setEntryFormOpen] = useState(false);
   const [proofURL, setProofURL] = useState("");
   const [proofNote, setProofNote] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const pendingKind = useRef<TxKind | null>(null);
+
+  const connectOrSwitch = useCallback(() => {
+    if (wallet.status === "wrong-chain") void wallet.switchChain();
+    else void wallet.connect();
+  }, [wallet]);
+
+  // Contest entry: reveal the inline form (eligible) or the connect dialog.
+  const openEntryForm = useCallback(() => {
+    if (!wallet.ready) {
+      connectOrSwitch();
+      return;
+    }
+    if (quest?.kind === "contest" && canEnter(quest, h, me)) {
+      setEntryFormOpen(true);
+      requestAnimationFrame(() => {
+        document.getElementById("proof-form")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("proof-url")?.focus();
+      });
+    } else {
+      document.getElementById("action-area")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [wallet.ready, connectOrSwitch, quest, h, me]);
+
+  const openAgent = useCallback(() => {
+    const el = document.getElementById("agent-section") as HTMLDetailsElement | null;
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView({ behavior: "smooth" });
+  }, []);
 
   // Fresh-quest + fresh-height recheck inside the dialog, right before
   // Adena signs.
@@ -582,7 +732,7 @@ export function QuestDetailV2() {
     const reqs: Record<TxKind, TxRequest | null> = {
       claim: {
         title: "Claim a slot",
-        detail: `Reserves one slot for ${String(slots?.leaseBlocks ?? 0n)} blocks (${estMinutes(slots?.leaseBlocks ?? 0n, clock.blockSeconds)}). Each accepted share pays ${formatGNOT(share)} GNOT.`,
+        detail: `Reserves one slot for ${String(slots?.leaseBlocks ?? 0n)} blocks (${blocksToDuration(slots?.leaseBlocks ?? 0n, clock.blockSeconds)}). Each accepted share pays ${formatGNOT(share)} GNOT.`,
         build: (caller) => buildClaim(caller, BigInt(qid)),
         recheck: recheck((q, hh) =>
           q.kind === "slots" ? claimSlotReason(q, hh, me) : "The quest changed kind.",
@@ -816,18 +966,25 @@ export function QuestDetailV2() {
   }
 
   const terminal = quest ? isTerminal(quest) : false;
+  const slotsQ = quest && quest.kind === "slots" ? quest : null;
+  const contestQ = quest && quest.kind === "contest" ? quest : null;
+  const myClaimed = slotsQ ? myClaimedSlot(slotsQ, me) : undefined;
+  const mySubmitted = slotsQ ? mySubmittedSlot(slotsQ, me) : undefined;
+  const entered = contestQ ? contestQ.entries.some((e) => e.worker === me) : false;
+  const claimWhy = slotsQ && !terminal ? claimSlotReason(slotsQ, h, me) : null;
+  const enterWhy = contestQ && !terminal ? enterReason(contestQ, h, me) : null;
 
   return (
     <main id="main" className="wrap">
       <div className="breadcrumb">
         <Link to="/quests">Quest board</Link>
         <Icon name="chevron" />
-        <span className="mono">q/{id}</span>
+        <span className="mono">Quest #{id}</span>
       </div>
       {state.kind === "loading" ? (
         <>
           <div className="page-title">
-            <div className="quest-title">
+            <div className="quest-title sk-quest-title">
               <div className="skeleton sk-line sk-short" style={{ width: 120, marginBottom: 14 }} />
               <div className="skeleton sk-title" style={{ maxWidth: 560 }} />
               <div className="skeleton sk-line" style={{ maxWidth: 300, marginTop: 14 }} />
@@ -835,18 +992,23 @@ export function QuestDetailV2() {
           </div>
           <div className="quest-layout">
             <article className="quest-body">
-              <div className="skeleton-card" style={{ minHeight: 96, marginBottom: 28 }} />
-              <div className="skeleton-card" style={{ minHeight: 640 }} />
+              <div className="skeleton sk-line" style={{ width: 300, height: 15, marginBottom: 26 }} />
+              <div className="skeleton-card" style={{ minHeight: 110, marginBottom: 30 }} />
+              <div className="skeleton-card" style={{ minHeight: 300, marginBottom: 30 }} />
+              <div className="skeleton-card" style={{ minHeight: 190, marginBottom: 30 }} />
+              <div className="skeleton-card" style={{ minHeight: 540 }} />
             </article>
             <aside className="reward-panel">
-              <div className="skeleton-card" style={{ minHeight: 460, border: 0, padding: 0 }} />
+              <div className="skeleton-card" style={{ minHeight: 408, border: 0, padding: 0 }} />
             </aside>
           </div>
         </>
       ) : state.kind === "error" ? (
-        <ReadError message={state.message} onRetry={refresh} />
+        <div className="quest-empty">
+          <ReadError message={state.message} onRetry={refresh} />
+        </div>
       ) : !quest ? (
-        <>
+        <div className="quest-empty">
           <div className="page-title">
             <div>
               <div className="eyebrow">QUEST NOT FOUND</div>
@@ -858,7 +1020,7 @@ export function QuestDetailV2() {
               Back to the board
             </Link>
           </StateBox>
-        </>
+        </div>
       ) : (
         <>
           <div className="page-title">
@@ -877,20 +1039,19 @@ export function QuestDetailV2() {
               </p>
             </div>
           </div>
-          {wallet.status === "disconnected" && !terminal ? <NotConnectedBanner /> : null}
           <div className="quest-layout">
             <article className="quest-body">
-              <div className="journey" aria-label="Quest progress">
+              <div className="journey-line" aria-label="Quest progress">
                 {JOURNEYS[quest.kind].map((t, i) => {
                   const idx = journeyIndex(quest);
                   return (
-                    <div
-                      key={t}
-                      className={`journey-step ${i < idx ? "done" : i === idx ? "current" : ""}`}
-                    >
-                      <span className="journey-num">{i < idx ? "✓" : i + 1}</span>
-                      {t}
-                    </div>
+                    <Fragment key={t}>
+                      {i > 0 ? <span className="j-sep">→</span> : null}
+                      <span className={`j-step ${i < idx ? "done" : i === idx ? "current" : ""}`}>
+                        {i < idx ? "✓ " : null}
+                        {t}
+                      </span>
+                    </Fragment>
                   );
                 })}
               </div>
@@ -930,9 +1091,9 @@ export function QuestDetailV2() {
                   <p>
                     <strong>Judging is open.</strong>
                     <br />
-                    The poster picks a winner until block{" "}
-                    <span className="mono">{String(quest.judgeEnd)}</span> — after that, anyone can
-                    trigger an equal split among the valid entries.
+                    The poster picks a winner for the next{" "}
+                    <RelTime target={quest.judgeEnd} h={h} blockSeconds={clock.blockSeconds} /> —
+                    after that, anyone can trigger an equal split among the valid entries.
                   </p>
                 </div>
               ) : null}
@@ -948,123 +1109,103 @@ export function QuestDetailV2() {
                 </div>
               ) : null}
               <h3>The work</h3>
-              <p>{quest.spec}</p>
-              {quest.kind === "slots" && me !== quest.poster &&
-              myClaimedSlot(quest, me) &&
-              canSubmitSlot(quest, h, me) ? (
-                <form
-                  id="proof-form"
-                  className="proof-box"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    openTx("submit");
-                  }}
-                >
-                  <div className="eyebrow">YOUR SUBMISSION</div>
-                  <h3 style={{ marginTop: 10 }}>Ready for review?</h3>
-                  <p>A public proof URL and a short note are all the poster needs.</p>
-                  <div className="form-group" style={{ marginTop: 16 }}>
-                    <label htmlFor="proof-url">Proof URL</label>
-                    <input
-                      id="proof-url"
-                      className="input"
-                      type="url"
-                      required
-                      placeholder="https://…"
-                      value={proofURL}
-                      onChange={(e) => setProofURL(e.target.value)}
-                    />
-                    <p className="help">http/https only · at most {MaxURL} bytes.</p>
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="proof-note">Note for the poster (optional)</label>
-                    <textarea
-                      id="proof-note"
-                      className="input"
-                      rows={3}
-                      value={proofNote}
-                      onChange={(e) => setProofNote(e.target.value)}
-                    />
-                    <p className="help">At most {MaxNote} bytes.</p>
-                  </div>
-                  <button type="submit" className="btn full">
-                    Submit proof <Icon name="arrow" />
-                  </button>
-                </form>
-              ) : null}
-              {quest.kind === "contest" && canEnter(quest, h, me) && me !== quest.poster ? (
-                <form
-                  id="proof-form"
-                  className="proof-box"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    openTx("submit");
-                  }}
-                >
-                  <div className="eyebrow">YOUR ENTRY</div>
-                  <h3 style={{ marginTop: 10 }}>Enter the contest</h3>
-                  <p>A public proof URL and a short note. Entries are final — make it count.</p>
-                  <div className="form-group" style={{ marginTop: 16 }}>
-                    <label htmlFor="proof-url">Proof URL</label>
-                    <input
-                      id="proof-url"
-                      className="input"
-                      type="url"
-                      required
-                      placeholder="https://…"
-                      value={proofURL}
-                      onChange={(e) => setProofURL(e.target.value)}
-                    />
-                    <p className="help">http/https only · at most {MaxURL} bytes.</p>
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="proof-note">Note for the poster (optional)</label>
-                    <textarea
-                      id="proof-note"
-                      className="input"
-                      rows={3}
-                      value={proofNote}
-                      onChange={(e) => setProofNote(e.target.value)}
-                    />
-                    <p className="help">At most {MaxNote} bytes.</p>
-                  </div>
-                  <button type="submit" className="btn full">
-                    File your entry <Icon name="arrow" />
-                  </button>
-                </form>
-              ) : null}
+              <p className="quest-spec">{quest.spec}</p>
               <h3>{quest.kind === "slots" ? "The slots" : "The entries"}</h3>
               {quest.kind === "slots" ? (
-                <SlotsTable quest={quest} h={h} me={me} openTx={openTx} />
+                <SlotsTable quest={quest} h={h} bs={clock.blockSeconds} me={me} openTx={openTx} />
               ) : (
                 <EntriesList quest={quest} h={h} me={me} openTx={openTx} />
               )}
-              <h3>The fine print, in plain words.</h3>
-              {quest.kind === "slots" ? (
-                <p>
-                  Claiming a slot reserves one share for about{" "}
-                  {estMinutes(quest.leaseBlocks, clock.blockSeconds)} ({String(quest.leaseBlocks)}{" "}
-                  blocks). Each share pays <span className="mono">{formatGNOT(quest.share)} GNOT</span>{" "}
-                  on acceptance. Once proof is submitted, that share can’t be refunded.
-                </p>
-              ) : (
-                <p>
-                  Entries close at block <span className="mono">{String(quest.deadline)}</span>. The
-                  poster then has until block <span className="mono">{String(quest.judgeEnd)}</span>{" "}
-                  to award the {formatGNOT(quest.reward)} GNOT — otherwise it splits equally among
-                  valid entries.
-                </p>
-              )}
-              <div className="callout">
+              {!terminal && me !== quest.poster ? (
+                <div className="action-area" id="action-area">
+                  {quest.kind === "slots" ? (
+                    myClaimed && canSubmitSlot(quest, h, me) ? (
+                      <>
+                        <p className="terms-note">
+                          <strong>Slot {myClaimed.idx + 1} is yours.</strong>
+                          <br />
+                          Submit proof before the lease ends{" "}
+                          <RelTime target={myClaimed.leaseEnd} h={h} blockSeconds={clock.blockSeconds} />.
+                        </p>
+                        <ProofForm
+                          mode="slots"
+                          proofURL={proofURL}
+                          proofNote={proofNote}
+                          setProofURL={setProofURL}
+                          setProofNote={setProofNote}
+                          onSubmit={() => openTx("submit")}
+                        />
+                      </>
+                    ) : !mySubmitted ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={wallet.ready && claimWhy !== null}
+                          onClick={() => {
+                            if (!wallet.ready) connectOrSwitch();
+                            else openTx("claim");
+                          }}
+                        >
+                          Claim a slot <Icon name="arrow" />
+                        </button>
+                        {wallet.ready && claimWhy ? <p className="fine-print">{claimWhy}</p> : null}
+                        <p className="fine-print">
+                          Deadline <RelTime target={quest.deadline} h={h} blockSeconds={clock.blockSeconds} />.
+                        </p>
+                      </>
+                    ) : null
+                  ) : quest.phase === "open" && !entered ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={wallet.ready && enterWhy !== null}
+                        onClick={openEntryForm}
+                      >
+                        Enter this contest <Icon name="arrow" />
+                      </button>
+                      {wallet.ready && enterWhy ? <p className="fine-print">{enterWhy}</p> : null}
+                      <p className="fine-print">
+                        Entries close{" "}
+                        <RelTime target={quest.deadline} h={h} blockSeconds={clock.blockSeconds} />.
+                      </p>
+                      {entryFormOpen && canEnter(quest, h, me) ? (
+                        <ProofForm
+                          mode="contest"
+                          proofURL={proofURL}
+                          proofNote={proofNote}
+                          setProofURL={setProofURL}
+                          setProofNote={setProofNote}
+                          onSubmit={() => openTx("submit")}
+                        />
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="callout rules-box">
                 <Icon name="shield" />
-                <p>
-                  <strong>Quiet poster? You still have a path to payment.</strong>
-                  <br />
-                  {quest.kind === "slots"
-                    ? "The poster can accept at any time and reject inside the review window; after it ends, the worker claims the payout — whichever lands first wins."
-                    : "If the judging window lapses without a winner, anyone can trigger the split — valid entries share the reward equally."}
-                </p>
+                <div>
+                  <div className="eyebrow">HOW PAYOUT WORKS</div>
+                  {quest.kind === "slots" ? (
+                    <p>
+                      Each accepted slot pays <span className="mono">{formatGNOT(quest.share)} GNOT</span>{" "}
+                      — the reward divides into {quest.slotCount} equal shares. The poster can
+                      accept at any time and reject inside the review window; once it lapses, the
+                      worker claims the payout — whichever lands first wins.
+                    </p>
+                  ) : (
+                    <p>
+                      The poster can award the{" "}
+                      <span className="mono">{formatGNOT(quest.reward)} GNOT</span> between the
+                      deadline and the end of judging. Miss that window and anyone can trigger an
+                      equal split among the valid entries — leftover ugnot goes back to the poster.
+                    </p>
+                  )}
+                </div>
               </div>
+              <AgentCard quest={quest} />
               <section className="activity">
                 <div className="eyebrow">QUEST ACTIVITY</div>
                 <AnimatedList
@@ -1112,7 +1253,7 @@ export function QuestDetailV2() {
                 ) : null}
               </section>
             </article>
-            <aside className="reward-panel">
+            <aside className="reward-panel quest-side">
               <SpotlightCard
                 className="spotlight-overlay"
                 spotlightColor="rgba(148, 186, 156, 0.45)"
@@ -1136,26 +1277,17 @@ export function QuestDetailV2() {
                         : "Returned to the poster."
                   : quest.kind === "slots"
                     ? `${formatGNOT(quest.share)} GNOT per accepted slot.`
-                    : `${formatGNOT(quest.reward)} GNOT to the winner — or split if judging lapses.`}
+                    : `${formatGNOT(quest.reward)} GNOT to the winner.`}
               </p>
               <div className="line" />
-              <div className="detail-row">
-                <span>Status</span>
-                <PhasePill quest={quest} />
-              </div>
-              <div className="detail-row">
-                <span>Network</span>
-                <b>{CHAIN_NAME}</b>
-              </div>
-              <div className="detail-row">
-                <span>Deadline</span>
-                <b className="mono">block {String(quest.deadline)}</b>
-              </div>
+              <SideDate
+                label={quest.kind === "contest" ? "Entries close" : "Deadline"}
+                target={quest.deadline}
+                h={h}
+                clock={clock}
+              />
               {quest.kind === "contest" && quest.state === "running" ? (
-                <div className="detail-row">
-                  <span>Judging ends</span>
-                  <b className="mono">block {String(quest.judgeEnd)}</b>
-                </div>
+                <SideDate label="Judging ends" target={quest.judgeEnd} h={h} clock={clock} />
               ) : null}
               {quest.kind === "slots" ? (
                 <div className="detail-row">
@@ -1173,7 +1305,10 @@ export function QuestDetailV2() {
                 </div>
               )}
               <div className="line" />
-              <Actions quest={quest} h={h} openTx={openTx} />
+              <Actions quest={quest} h={h} bs={clock.blockSeconds} openTx={openTx} onEnter={openEntryForm} />
+              <button type="button" className="text-link agent-scroll" onClick={openAgent}>
+                Have an agent do it <Icon name="arrow" />
+              </button>
               <p className="fine-print">
                 {wallet.status === "disconnected"
                   ? "Connect Adena to sign. Browsing is always free."
@@ -1198,7 +1333,6 @@ export function QuestDetailV2() {
                 </div>
               ) : null}
               </SpotlightCard>
-              <AgentCard quest={quest} />
             </aside>
           </div>
         </>
