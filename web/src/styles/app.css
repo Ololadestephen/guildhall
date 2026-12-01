@@ -336,3 +336,99 @@ small.time-sub {
     min-height: 111px;
   }
 }
+.kind-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.kind-card {
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.kind-card:hover {
+  border-color: #b9c4af;
+}
+.kind-card.active {
+  border-color: var(--green);
+  background: #f4f7f0;
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.kind-card strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.kind-card.active strong {
+  color: var(--green);
+}
+.kind-card span {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.chip {
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  background: transparent;
+  padding: 8px 15px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.chip:hover {
+  border-color: #b9c4af;
+  color: var(--ink);
+}
+.chip.active {
+  border-color: var(--green);
+  background: #edf1e9;
+  color: var(--green);
+  font-weight: 600;
+}
+.chip-row + .amount-field {
+  margin-top: 14px;
+}
+.post-preview {
+  top: 104px;
+}
+.post-sidecard {
+  min-height: 0;
+}
+.post-share {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 600;
+}
+.post-sidecard .line {
+  margin: 20px 0 6px;
+}
+.post-sidecard .cost-summary {
+  border-bottom: 0;
+  padding: 10px 0 8px;
+}
+.post-sidecard .text-link {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .kind-cards {
+    grid-template-columns: 1fr;
+  }
+  .post-preview .notice {
+    display: flex;
+  }
+  .post-preview {
+    position: static;
+  }
+}

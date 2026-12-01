@@ -8,7 +8,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { useChainClock } from "../app/chainTime";
 import { useWallet } from "../app/wallet";
 import { useToast } from "../app/toast";
-import { fetchChainTime } from "../chain/height";
+import {
+  blockToTime,
+  blocksToDuration,
+  fetchChainTime,
+  formatLocalTime,
+  secondsToBlocks,
+} from "../chain/height";
 import { fetchBalance, fetchTxOutcome, postedQuestId } from "../chain/txStatus";
 import { formatGNOT, parseGNOT } from "../chain/amount";
 import {
@@ -21,9 +27,7 @@ import {
 import { CHAIN_NAME } from "../chain/config";
 import { MaxEntries, MaxSlots } from "../chain/rulesV2";
 import { Icon } from "../components/icons";
-import { NotConnectedBanner } from "../components/common";
-import { StatusPill } from "../components/common";
-import { ContractStatus } from "../chain/rules";
+import { PayoutExplainer } from "../components/common";
 import { TransactionDialog, type TxRequest } from "../components/TransactionDialog";
 import { buildPostContest, buildPostSlots } from "../wallet/tx";
 
@@ -36,7 +40,14 @@ const DRAFT_KEY = "guildhall:post-draft";
 function loadDraft(): Draft {
   try {
     const s = sessionStorage.getItem(DRAFT_KEY);
-    if (s) return { ...DEFAULTS, ...(JSON.parse(s) as Partial<Draft>) };
+    if (s) {
+      const raw = JSON.parse(s) as Partial<Draft>;
+      const out = { ...DEFAULTS, ...raw };
+      // Drafts saved before preset timing stored a literal deadline block.
+      if (raw.deadlineSel == null && (raw.deadline ?? "").trim() !== "")
+        out.deadlineSel = "custom";
+      return out;
+    }
   } catch {
     /* ignore */
   }
@@ -44,6 +55,7 @@ function loadDraft(): Draft {
 }
 
 type QuestKind = "slots" | "contest";
+type TimingFieldKey = "lease" | "review" | "deadline";
 
 interface Draft {
   kind: QuestKind;
@@ -53,8 +65,11 @@ interface Draft {
   slots: string;
   maxEntries: string;
   lease: string;
+  leaseSel: string;
   review: string;
+  reviewSel: string;
   deadline: string;
+  deadlineSel: string;
   ack: boolean;
 }
 
@@ -66,10 +81,112 @@ const DEFAULTS: Draft = {
   slots: "1",
   maxEntries: "5",
   lease: "600",
+  leaseSel: "custom",
   review: "1200",
+  reviewSel: "custom",
   deadline: "",
+  deadlineSel: "7d",
   ack: false,
 };
+
+interface TimingPreset {
+  key: string;
+  label: string;
+  secs: number;
+}
+
+const REVIEW_PRESETS: TimingPreset[] = [
+  { key: "1h", label: "1 hour", secs: 3600 },
+  { key: "6h", label: "6 hours", secs: 21600 },
+  { key: "1d", label: "1 day", secs: 86400 },
+  { key: "3d", label: "3 days", secs: 259200 },
+];
+const LEASE_PRESETS: TimingPreset[] = REVIEW_PRESETS.slice(0, 3);
+const DEADLINE_PRESETS: TimingPreset[] = [
+  { key: "7d", label: "7 days", secs: 604800 },
+  { key: "14d", label: "14 days", secs: 1209600 },
+  { key: "30d", label: "30 days", secs: 2592000 },
+];
+
+const presetSecs = (list: TimingPreset[], key: string) =>
+  list.find((p) => p.key === key)?.secs ?? null;
+
+// One timing row: preset chips + a Custom chip that reveals the blocks input.
+function TimingField({
+  id,
+  label,
+  presets,
+  sel,
+  onSel,
+  customValue,
+  onCustom,
+  help,
+  error,
+}: {
+  id: string;
+  label: string;
+  presets: TimingPreset[];
+  sel: string;
+  onSel: (key: string) => void;
+  customValue: string;
+  onCustom: (v: string) => void;
+  help: string;
+  error?: string | undefined;
+}) {
+  const custom = sel === "custom";
+  return (
+    <div className="form-group">
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
+      <div className="chip-row" role="radiogroup" aria-labelledby={`${id}-label`}>
+        {presets.map((p) => (
+          <button
+            type="button"
+            key={p.key}
+            role="radio"
+            aria-checked={sel === p.key}
+            className={`chip${sel === p.key ? " active" : ""}`}
+            onClick={() => onSel(p.key)}
+          >
+            {p.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={custom}
+          className={`chip${custom ? " active" : ""}`}
+          onClick={() => onSel("custom")}
+        >
+          Custom
+        </button>
+      </div>
+      {custom ? (
+        <div className="amount-field">
+          <input
+            id={id}
+            className="input"
+            inputMode="numeric"
+            value={customValue}
+            onChange={(e) => onCustom(e.target.value)}
+            aria-describedby={`${id}-help ${id}-err`}
+            aria-invalid={!!error}
+          />
+          <span className="mono">blocks</span>
+        </div>
+      ) : null}
+      <p className="help" id={`${id}-help`}>
+        {help}
+      </p>
+      {error ? (
+        <p className="help" id={`${id}-err`} role="alert" style={{ color: "var(--red)" }}>
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function PostQuest() {
   const wallet = useWallet();
@@ -78,9 +195,9 @@ export function PostQuest() {
   const { toast } = useToast();
   const [d, setD] = useState<Draft>(loadDraft);
   const [touched, setTouched] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
   const [txReq, setTxReq] = useState<TxRequest | null>(null);
   const h = clock.sample?.height ?? 0n;
+  const bs = clock.blockSeconds;
 
   useEffect(() => {
     try {
@@ -90,22 +207,39 @@ export function PostQuest() {
     }
   }, [d]);
 
-  // Default deadline: now + 7 days of blocks at the observed block time.
-  const defaultDeadline = h > 0n ? h + BigInt(Math.round((7 * 86400) / clock.blockSeconds)) : 0n;
-
   const parsed = useMemo(() => {
     const rewardUgnot = parseGNOT(d.reward);
-    const lease = /^\d+$/.test(d.lease) ? BigInt(d.lease) : null;
-    const review = /^\d+$/.test(d.review) ? BigInt(d.review) : null;
-    const deadline = /^\d+$/.test(d.deadline)
-      ? BigInt(d.deadline)
-      : d.deadline.trim() === ""
-        ? defaultDeadline
-        : null;
+    const leaseSecs = presetSecs(LEASE_PRESETS, d.leaseSel);
+    const reviewSecs = presetSecs(REVIEW_PRESETS, d.reviewSel);
+    const deadlineSecs = presetSecs(DEADLINE_PRESETS, d.deadlineSel);
+    const lease =
+      d.leaseSel === "custom"
+        ? /^\d+$/.test(d.lease)
+          ? BigInt(d.lease)
+          : null
+        : leaseSecs != null
+          ? secondsToBlocks(leaseSecs, bs)
+          : null;
+    const review =
+      d.reviewSel === "custom"
+        ? /^\d+$/.test(d.review)
+          ? BigInt(d.review)
+          : null
+        : reviewSecs != null
+          ? secondsToBlocks(reviewSecs, bs)
+          : null;
+    const deadline =
+      d.deadlineSel === "custom"
+        ? /^\d+$/.test(d.deadline)
+          ? BigInt(d.deadline)
+          : null
+        : deadlineSecs != null && h > 0n
+          ? h + secondsToBlocks(deadlineSecs, bs)
+          : null;
     const slots = /^\d+$/.test(d.slots) ? Number(d.slots) : null;
     const maxEntries = /^\d+$/.test(d.maxEntries) ? Number(d.maxEntries) : null;
     return { rewardUgnot, lease, review, deadline, slots, maxEntries };
-  }, [d.reward, d.slots, d.maxEntries, d.lease, d.review, d.deadline, defaultDeadline]);
+  }, [d.reward, d.slots, d.maxEntries, d.lease, d.leaseSel, d.review, d.reviewSel, d.deadline, d.deadlineSel, h, bs]);
 
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
@@ -137,26 +271,25 @@ export function PostQuest() {
       )
         e.reward = `At least 1 ugnot per possible entry. ${parsed.maxEntries} entries needs ${parsed.maxEntries} ugnot minimum.`;
     }
-    if (parsed.lease == null) e.lease = "A whole number of blocks.";
-    else if (parsed.lease < BigInt(MinBlocks) || parsed.lease > BigInt(MaxBlocks))
-      e.lease = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
+    // Contests have no lease — only validate it when the field is shown.
+    if (d.kind === "slots") {
+      if (parsed.lease == null) e.lease = "A whole number of blocks.";
+      else if (parsed.lease < BigInt(MinBlocks) || parsed.lease > BigInt(MaxBlocks))
+        e.lease = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
+    }
     if (parsed.review == null) e.review = "A whole number of blocks.";
     else if (parsed.review < BigInt(MinBlocks) || parsed.review > BigInt(MaxBlocks))
       e.review = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
     if (parsed.deadline == null)
       e.deadline =
-        d.deadline.trim() === ""
-          ? "Still reading the current height. Try again in a moment."
-          : "A whole block height.";
+        d.deadlineSel === "custom"
+          ? "A whole block height."
+          : "Still reading the current height. Try again in a moment.";
     else if (d.kind === "slots" && parsed.lease != null && parsed.deadline <= h + parsed.lease)
       e.deadline = "Must be beyond the current height plus the lease.";
     else if (d.kind === "contest" && parsed.deadline <= h + BigInt(MinBlocks))
       e.deadline = `Must be at least ${MinBlocks} blocks beyond the current height.`;
-    if (!d.ack)
-      e.ack =
-        d.kind === "contest"
-          ? "Required. The reward is locked once posted."
-          : "Required. The reward is locked once posted.";
+    if (!d.ack) e.ack = "Required. The reward is locked once posted.";
     if (
       wallet.ready &&
       wallet.balance != null &&
@@ -173,6 +306,37 @@ export function PostQuest() {
   const show = (k: string) => touched && errors[k];
 
   const set = (k: keyof Draft, v: string | boolean) => setD((p) => ({ ...p, [k]: v }));
+
+  // Switching to Custom prefills the input with the value the preset resolved to.
+  const pickTiming = (field: TimingFieldKey, key: string) =>
+    setD((p) => {
+      const next = { ...p, [`${field}Sel`]: key };
+      if (key === "custom") {
+        const resolved =
+          field === "lease" ? parsed.lease : field === "review" ? parsed.review : parsed.deadline;
+        if (resolved != null) next[field] = String(resolved);
+      }
+      return next;
+    });
+
+  const durationHelp = (blocks: bigint | null) =>
+    blocks != null
+      ? `${blocksToDuration(blocks, bs)} · ${blocks.toLocaleString("en-US")} blocks`
+      : `${MinBlocks}–${MaxBlocks} blocks.`;
+
+  const deadlineHelp =
+    parsed.deadline != null && clock.sample != null
+      ? `${formatLocalTime(blockToTime(parsed.deadline, clock.sample, bs))} · block ${parsed.deadline.toLocaleString("en-US")}`
+      : "The block height when the quest stops taking work.";
+
+  const shareLine =
+    d.kind === "slots"
+      ? parsed.rewardUgnot != null && parsed.slots != null && parsed.slots > 0
+        ? `${formatGNOT(parsed.rewardUgnot / BigInt(parsed.slots))} GNOT per slot`
+        : "An equal share per slot"
+      : parsed.rewardUgnot != null && parsed.rewardUgnot > 0n
+        ? `${formatGNOT(parsed.rewardUgnot)} GNOT to the winner`
+        : "Reward to the winner";
 
   const openPost = () => {
     const { rewardUgnot, lease, review, deadline, slots, maxEntries } = parsed;
@@ -263,7 +427,6 @@ export function PostQuest() {
           <p>A clear brief. A fair reward. The realm takes care of the handshake.</p>
         </div>
       </div>
-      {wallet.status === "disconnected" ? <NotConnectedBanner /> : null}
       <div className="post-layout">
         <form
           id="post-form"
@@ -271,11 +434,7 @@ export function PostQuest() {
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (!valid) {
-              // Timing errors live inside the collapsed disclosure — reveal them.
-              if (errors.lease || errors.deadline) setAdvanced(true);
-              return;
-            }
+            if (!valid) return;
             if (!wallet.ready) {
               wallet.connect();
               return;
@@ -285,33 +444,35 @@ export function PostQuest() {
         >
           <section className="form-section">
             <h3>
-              <span>01</span>Describe the work
+              <span>01</span>Pick a quest type
             </h3>
-            <div className="kind-toggle" role="radiogroup" aria-label="Quest kind">
+            <div className="kind-cards" role="radiogroup" aria-label="Quest kind">
               <button
                 type="button"
-                className={`tab ${d.kind === "slots" ? "active" : ""}`}
+                className={`kind-card${d.kind === "slots" ? " active" : ""}`}
                 role="radio"
                 aria-checked={d.kind === "slots"}
                 onClick={() => set("kind", "slots")}
               >
-                Several workers (slots)
+                <strong>Several workers</strong>
+                <span>Split the reward into equal slots. Each accepted worker gets a share.</span>
               </button>
               <button
                 type="button"
-                className={`tab ${d.kind === "contest" ? "active" : ""}`}
+                className={`kind-card${d.kind === "contest" ? " active" : ""}`}
                 role="radio"
                 aria-checked={d.kind === "contest"}
                 onClick={() => set("kind", "contest")}
               >
-                A contest: one winner
+                <strong>Contest</strong>
+                <span>Many people enter, you pick one winner. No pick in time means an equal split.</span>
               </button>
             </div>
-            <p className="help" style={{ marginTop: -4, marginBottom: 18 }}>
-              {d.kind === "slots"
-                ? "The reward divides into equal shares. Each accepted slot earns one."
-                : "One reward, one winner, or an equal split if you let the judging window lapse."}
-            </p>
+          </section>
+          <section className="form-section">
+            <h3>
+              <span>02</span>Describe the work
+            </h3>
             <div className="form-group">
               <label htmlFor="post-title">Quest title</label>
               <input
@@ -360,7 +521,7 @@ export function PostQuest() {
           </section>
           <section className="form-section">
             <h3>
-              <span>02</span>Put a reward behind it
+              <span>03</span>Put a reward behind it
             </h3>
             <div className="two-cols">
               <div className="form-group">
@@ -391,7 +552,7 @@ export function PostQuest() {
               </div>
               {d.kind === "slots" ? (
                 <div className="form-group">
-                  <label htmlFor="post-slots">Worker slots</label>
+                  <label htmlFor="post-slots">Workers</label>
                   <div className="amount-field">
                     <input
                       id="post-slots"
@@ -406,11 +567,9 @@ export function PostQuest() {
                     <span className="mono">slots</span>
                   </div>
                   <p className="help" id="post-slots-help">
-                    1–{MaxSlots}. Each share pays{" "}
                     {parsed.rewardUgnot != null && parsed.slots != null && parsed.slots > 0
-                      ? `${formatGNOT(parsed.rewardUgnot / BigInt(parsed.slots))} GNOT`
-                      : "…"}
-                    .
+                      ? `Each worker gets ${formatGNOT(parsed.rewardUgnot / BigInt(parsed.slots))} GNOT`
+                      : `1 to ${MaxSlots} workers`}
                   </p>
                   {show("slots") ? (
                     <p className="help" id="post-slots-err" role="alert" style={{ color: "var(--red)" }}>
@@ -435,7 +594,7 @@ export function PostQuest() {
                     <span className="mono">entries</span>
                   </div>
                   <p className="help" id="post-entries-help">
-                    1–{MaxEntries}. At least 1 ugnot per possible entry.
+                    1 to {MaxEntries} entries.
                   </p>
                   {show("maxEntries") ? (
                     <p className="help" id="post-entries-err" role="alert" style={{ color: "var(--red)" }}>
@@ -445,122 +604,62 @@ export function PostQuest() {
                 </div>
               )}
             </div>
-            <div className="form-group">
-              <label htmlFor="post-review">{d.kind === "contest" ? "Judging window" : "Review window"}</label>
-              <div className="amount-field">
-                <input
-                  id="post-review"
-                  name="review"
-                  className="input"
-                  inputMode="numeric"
-                  value={d.review}
-                  onChange={(e) => set("review", e.target.value)}
-                  aria-describedby="post-review-help post-review-err"
-                  aria-invalid={!!show("review")}
+          </section>
+          <section className="form-section">
+            <h3>
+              <span>04</span>Timing
+            </h3>
+            <div className="two-cols">
+              <TimingField
+                id="post-review"
+                label={d.kind === "contest" ? "Judging window" : "Review window"}
+                presets={REVIEW_PRESETS}
+                sel={d.reviewSel}
+                onSel={(k) => pickTiming("review", k)}
+                customValue={d.review}
+                onCustom={(v) => set("review", v)}
+                help={durationHelp(parsed.review)}
+                error={show("review") ? errors.review : undefined}
+              />
+              {d.kind === "slots" ? (
+                <TimingField
+                  id="post-lease"
+                  label="Claim lease"
+                  presets={LEASE_PRESETS}
+                  sel={d.leaseSel}
+                  onSel={(k) => pickTiming("lease", k)}
+                  customValue={d.lease}
+                  onCustom={(v) => set("lease", v)}
+                  help={durationHelp(parsed.lease)}
+                  error={show("lease") ? errors.lease : undefined}
                 />
-                <span className="mono">blocks</span>
-              </div>
-              <p className="help" id="post-review-help">
-                {d.kind === "contest"
-                  ? "How long you get to pick a winner after the deadline ("
-                  : "How long the poster gets to review a submission ("}
-                {parsed.review != null
-                  ? `~${Math.max(1, Math.round((Number(parsed.review) * clock.blockSeconds) / 60))} min`
-                  : "…"}
-                ). {MinBlocks}–{MaxBlocks} blocks.
-              </p>
-              {show("review") ? (
-                <p className="help" id="post-review-err" role="alert" style={{ color: "var(--red)" }}>
-                  {errors.review}
-                </p>
               ) : null}
             </div>
-            <details
-              className="advanced-timing"
-              open={advanced}
-              onToggle={(e) => setAdvanced((e.target as HTMLDetailsElement).open)}
-            >
-              <summary className="text-link" style={{ cursor: "pointer" }}>
-                Advanced timing <Icon name="chevron" />
-              </summary>
-              <div className="two-cols" style={{ marginTop: 14 }}>
-                {d.kind === "contest" ? null : (
-                <div className="form-group">
-                  <label htmlFor="post-lease">Claim lease</label>
-                  <div className="amount-field">
-                    <input
-                      id="post-lease"
-                      name="lease"
-                      className="input"
-                      inputMode="numeric"
-                      value={d.lease}
-                      onChange={(e) => set("lease", e.target.value)}
-                      aria-describedby="post-lease-help post-lease-err"
-                      aria-invalid={!!show("lease")}
-                    />
-                    <span className="mono">blocks</span>
-                  </div>
-                  <p className="help" id="post-lease-help">
-                    How long a worker’s claim lasts (
-                    {parsed.lease != null
-                      ? `~${Math.max(1, Math.round((Number(parsed.lease) * clock.blockSeconds) / 60))} min`
-                      : "…"}
-                    ). {MinBlocks}–{MaxBlocks}.
-                  </p>
-                  {show("lease") ? (
-                    <p className="help" id="post-lease-err" role="alert" style={{ color: "var(--red)" }}>
-                      {errors.lease}
-                    </p>
-                  ) : null}
-                </div>
-                )}
-                <div className="form-group">
-                  <label htmlFor="post-deadline">Quest deadline</label>
-                  <div className="amount-field">
-                    <input
-                      id="post-deadline"
-                      name="deadline"
-                      className="input"
-                      inputMode="numeric"
-                      placeholder={defaultDeadline ? String(defaultDeadline) : "block height"}
-                      value={d.deadline}
-                      onChange={(e) => set("deadline", e.target.value)}
-                      aria-describedby="post-deadline-help post-deadline-err"
-                      aria-invalid={!!show("deadline")}
-                    />
-                    <span className="mono">block</span>
-                  </div>
-                  <p className="help" id="post-deadline-help">
-                    Last height a claim is allowed. Defaults to current height + ~7 days
-                    {defaultDeadline ? ` (block ${defaultDeadline})` : ""}.
-                  </p>
-                  {show("deadline") ? (
-                    <p className="help" id="post-deadline-err" role="alert" style={{ color: "var(--red)" }}>
-                      {errors.deadline}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </details>
-            <div className="callout" style={{ marginTop: 10 }}>
-              <Icon name="hourglass" />
-              {d.kind === "contest" ? (
-                <p>
-                  <strong>Pick a winner inside the judging window.</strong>
-                  <br />
-                  If you don’t pick a winner within the judging window after the deadline, the
-                  reward is split equally among valid entries; any leftover ugnot returns to you.
-                </p>
-              ) : (
-                <p>
-                  <strong>Review on time. Or the worker can claim.</strong>
-                  <br />A submission starts the realm’s review window. Reject before that deadline.
-                  After it, the worker can claim the payout. Accept stays possible at any time. No
-                  refunds after submission.
-                </p>
-              )}
-            </div>
+            <TimingField
+              id="post-deadline"
+              label="Quest deadline"
+              presets={DEADLINE_PRESETS}
+              sel={d.deadlineSel}
+              onSel={(k) => pickTiming("deadline", k)}
+              customValue={d.deadline}
+              onCustom={(v) => set("deadline", v)}
+              help={deadlineHelp}
+              error={show("deadline") ? errors.deadline : undefined}
+            />
           </section>
+          <PayoutExplainer
+            kind={d.kind}
+            share={
+              d.kind === "slots" &&
+              parsed.rewardUgnot != null &&
+              parsed.slots != null &&
+              parsed.slots > 0
+                ? parsed.rewardUgnot / BigInt(parsed.slots)
+                : null
+            }
+            slotCount={parsed.slots}
+            reward={parsed.rewardUgnot}
+          />
           <section className="form-section">
             <label className="check-label">
               <input
@@ -574,7 +673,7 @@ export function PostQuest() {
               <span>
                 {d.kind === "contest"
                   ? "I understand the GNOT is locked in the realm, and if I don’t award a winner in time it splits among valid entries."
-                  : "I understand that the GNOT is locked in the realm, and I cannot refund the reward after a worker submits proof."}
+                  : "I understand the GNOT is locked in the realm and I can’t refund a share after a worker submits proof."}
               </span>
             </label>
             {show("ack") ? (
@@ -611,11 +710,7 @@ export function PostQuest() {
           </section>
         </form>
         <aside className="post-preview">
-          <div className="preview-label">
-            <Icon name="file" />
-            YOUR NOTICE, AT A GLANCE
-          </div>
-          <div className="notice">
+          <div className="notice post-sidecard">
             <div className="notice-top">
               <span className="eyebrow">
                 NEW QUEST <span className={`mono kind-badge ${d.kind}`}>{d.kind === "slots" ? "SLOTS" : "CONTEST"}</span>
@@ -625,45 +720,39 @@ export function PostQuest() {
                 <small>GNOT</small>
               </div>
             </div>
-            <h3>{d.title || "Your next great quest"}</h3>
-            <p>{d.spec || "A clear brief brings the right people to your notice."}</p>
-            <div className="notice-footer">
-              <StatusPill status={ContractStatus.Open} />
-              <span>Reward locked</span>
+            <h3>{d.title || "Your quest title"}</h3>
+            <p className="post-share">{shareLine}</p>
+            <div className="line" />
+            <div className="cost-summary">
+              <div className="detail-row">
+                <span>Reward to lock</span>
+                <b className="mono">{d.reward ? `${formatGNOT(parseGNOT(d.reward) ?? 0n)} GNOT` : "0 GNOT"}</b>
+              </div>
+              <div className="detail-row">
+                <span>Network fee</span>
+                <b>Shown in Adena</b>
+              </div>
+              <div className="detail-row">
+                <span>Your balance</span>
+                <b className="mono">
+                  {wallet.ready
+                    ? wallet.balance != null
+                      ? `${formatGNOT(wallet.balance)} GNOT`
+                      : "reading…"
+                    : "connect wallet"}
+                </b>
+              </div>
+              <div className="detail-row total">
+                <span>Due when posting</span>
+                <b className="mono">
+                  {d.reward ? `${formatGNOT(parseGNOT(d.reward) ?? 0n)} GNOT + fee` : "0 GNOT + fee"}
+                </b>
+              </div>
             </div>
+            <Link to="/about" className="text-link" style={{ fontSize: 11, marginTop: 16 }}>
+              Understand the rules <Icon name="arrow" />
+            </Link>
           </div>
-          <div className="cost-summary">
-            <div className="detail-row">
-              <span>Reward to lock</span>
-              <b className="mono">{d.reward ? `${formatGNOT(parseGNOT(d.reward) ?? 0n)} GNOT` : "0 GNOT"}</b>
-            </div>
-            <div className="detail-row">
-              <span>Network fee</span>
-              <b>Shown in Adena</b>
-            </div>
-            <div className="detail-row">
-              <span>Your balance</span>
-              <b className="mono">
-                {wallet.ready
-                  ? wallet.balance != null
-                    ? `${formatGNOT(wallet.balance)} GNOT`
-                    : "reading…"
-                  : "connect wallet"}
-              </b>
-            </div>
-            <div className="detail-row total">
-              <span>Due when posting</span>
-              <b className="mono">
-                {d.reward ? `${formatGNOT(parseGNOT(d.reward) ?? 0n)} GNOT + fee` : "0 GNOT + fee"}
-              </b>
-            </div>
-          </div>
-          <p className="terms-note" style={{ marginTop: 17 }}>
-            Writing and reading are open to everyone. Posting is a signed, on-chain transaction.
-          </p>
-          <Link to="/about" className="text-link" style={{ fontSize: 11, marginTop: 18 }}>
-            Understand the rules <Icon name="arrow" />
-          </Link>
         </aside>
       </div>
       {txReq ? (
