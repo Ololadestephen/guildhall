@@ -294,7 +294,7 @@ function WalletDialog({
         <h2 id="wallet-dialog-title">Connect a wallet</h2>
         <p>
           Guildhall signs transactions with Adena on {CHAIN_NAME}. Browsing, the
-          board and public ledgers work without it — a wallet is only needed to
+          board and public ledgers work without it. A wallet is only needed to
           post, claim, submit, review or claim a payout.
         </p>
         <div className="provider">

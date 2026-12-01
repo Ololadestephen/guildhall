@@ -23,7 +23,7 @@ function TxBar() {
         <div key={t.hash} className={`tx-chip ${t.phase}`}>
           {t.phase === "broadcast" ? <span className="dot" aria-hidden="true" /> : null}
           <span>
-            {t.label} —{" "}
+            {t.label}:{" "}
             {t.phase === "broadcast"
               ? "broadcasting…"
               : t.phase === "confirmed"
@@ -335,7 +335,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <p>
               <strong>Adena is on a different network.</strong>
               <br />
-              Signing is paused — switch to {CHAIN_NAME} to post, claim or review.
+              Signing is paused. Switch to {CHAIN_NAME} to post, claim or review.
             </p>
             <button
               type="button"

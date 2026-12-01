@@ -119,7 +119,7 @@ export function TransactionDialog({
         return;
       }
     } catch {
-      setErr({ title: "Couldn’t re-check the quest — try again." });
+      setErr({ title: "Couldn’t re-check the quest. Try again." });
       setPhase("error");
       return;
     }
@@ -251,7 +251,7 @@ export function TransactionDialog({
               </>
             ) : watched?.phase === "unknown" ? (
               <>
-                <p>Sent — but confirmation timed out. It may still land on chain.</p>
+                <p>Sent, but confirmation timed out. It may still land on chain.</p>
                 {watched.log ? (
                   <details className="tx-details">
                     <summary>Details</summary>
@@ -263,7 +263,7 @@ export function TransactionDialog({
               <p>
                 {watched?.phase === "confirmed"
                   ? "The transaction is in a block."
-                  : "Sent — waiting for the next block."}
+                  : "Sent. Waiting for the next block."}
               </p>
             )}
             {hash ? (

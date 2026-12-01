@@ -32,7 +32,7 @@ export function claimSlotReason(q: SlotsQuestViewV2, h: bigint, who: string): st
   if (who === q.poster) return "The poster can’t claim a slot on their own quest.";
   if (h >= q.deadline) return "The quest deadline has passed.";
   const held = holderSlot(q, who);
-  if (held && live(held)) return "You’re already working this quest — one live slot per worker.";
+  if (held && live(held)) return "You’re already working this quest; only one live slot per worker.";
   if (!q.slots.some((s) => s.status === "free")) return "No free slot left on this quest.";
   return null;
 }
@@ -187,7 +187,7 @@ export function validateSlotsArgs(a: {
     e.lease = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
   if (a.review == null || a.review < BigInt(MinBlocks) || a.review > BigInt(MaxBlocks))
     e.review = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
-  if (a.deadline == null) e.deadline = "Still reading the current height — try again in a moment.";
+  if (a.deadline == null) e.deadline = "Still reading the current height. Try again in a moment.";
   else if (a.lease != null && a.deadline <= a.height + a.lease)
     e.deadline = "Must be beyond the current height plus the lease.";
   return e;
@@ -211,12 +211,12 @@ export function validateContestArgs(a: {
   if (a.maxEntries == null || a.maxEntries < 1 || a.maxEntries > MaxEntries)
     e.maxEntries = `Between 1 and ${MaxEntries} entries.`;
   else if (a.rewardUgnot != null && a.rewardUgnot > 0n && a.rewardUgnot < BigInt(a.maxEntries))
-    e.reward = `At least 1 ugnot per possible entry — ${a.maxEntries} entries needs ${a.maxEntries} ugnot minimum.`;
+    e.reward = `At least 1 ugnot per possible entry. ${a.maxEntries} entries needs ${a.maxEntries} ugnot minimum.`;
   if (a.review == null || a.review < BigInt(MinBlocks) || a.review > BigInt(MaxBlocks))
     e.review = `Between ${MinBlocks} and ${MaxBlocks} blocks.`;
   // NewContest: deadline <= h+MinBlocks → ErrInvalidDeadline (there is no
   // lease; MinBlocks is the floor for the open window).
-  if (a.deadline == null) e.deadline = "Still reading the current height — try again in a moment.";
+  if (a.deadline == null) e.deadline = "Still reading the current height. Try again in a moment.";
   else if (a.deadline <= a.height + BigInt(MinBlocks))
     e.deadline = `Must be at least ${MinBlocks} blocks beyond the current height.`;
   return e;

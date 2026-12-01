@@ -31,8 +31,8 @@ const ADENA_COPY: Record<string, FriendlyError> = {
 };
 
 const ADENA_TYPE_COPY: Record<string, FriendlyError> = {
-  TRANSACTION_REJECTED: { title: "No worries — nothing was sent." },
-  SIGN_REJECTED: { title: "No worries — nothing was sent." },
+  TRANSACTION_REJECTED: { title: "No worries. Nothing was sent." },
+  SIGN_REJECTED: { title: "No worries. Nothing was sent." },
   CONNECTION_REJECTED: { title: "Connection not approved.", hint: "Guildhall stays browse-only." },
   SWITCH_NETWORK_REJECTED: { title: "Network switch declined." },
   ADD_NETWORK_REJECTED: { title: "Adding the network was declined." },
@@ -83,7 +83,7 @@ export function friendlyError(e: unknown): FriendlyError {
 // match on the stable prefix.
 const GUILD_ERR_COPY: [RegExp, FriendlyError][] = [
   // v2-specific (p/guildv1/guild.gno)
-  [/no free slot/, { title: "No free slot left on this quest.", hint: "Pick another quest or check back — a claim can lapse." }],
+  [/no free slot/, { title: "No free slot left on this quest.", hint: "Pick another quest or check back; a claim can lapse." }],
   [/already holds a slot/, { title: "You’re already working this quest.", hint: "One live slot per worker." }],
   [/review window after the deadline is still open/, { title: "The judging window is still open.", hint: "Wait for it to lapse, then the split can be triggered." }],
   [/judging window has closed/, { title: "The judging window has closed." }],
@@ -92,10 +92,10 @@ const GUILD_ERR_COPY: [RegExp, FriendlyError][] = [
   [/at least one ugnot per possible entry/, { title: "The reward is too small.", hint: "It needs at least one ugnot per possible entry." }],
   [/max entries out of range/, { title: "Max entries must be 1–20." }],
   [/already entered/, { title: "You already entered this contest." }],
-  [/contest is full/, { title: "This contest is full.", hint: "All entries are in — judging comes next." }],
+  [/contest is full/, { title: "This contest is full.", hint: "All entries are in; judging comes next." }],
   [/winner already chosen/, { title: "A winner was already chosen." }],
   [/no valid entries/, { title: "No valid entries to pay." }],
-  [/quest has entries/, { title: "Entries are already in — it can’t be cancelled." }],
+  [/quest has entries/, { title: "Entries are already in, so it can’t be cancelled." }],
   [/bad index/, { title: "That slot or entry index doesn’t exist." }],
   [/entry is disqualified/, { title: "That entry is disqualified." }],
   [/wrong quest kind/, { title: "That call doesn’t apply to this kind of quest." }],
@@ -110,7 +110,7 @@ const GUILD_ERR_COPY: [RegExp, FriendlyError][] = [
   [/review blocks out of range/, { title: "The review window must be 100–500000 blocks." }],
   [/deadline must be later/, { title: "The deadline must be after now plus the lease." }],
   [/quest is not open/, {
-    title: "Someone else got there first — this quest is no longer open.",
+    title: "Someone else got there first. This quest is no longer open.",
     hint: "The board refreshes itself; pick another quest.",
   }],
   [/quest is not claimed/, { title: "This quest isn’t claimed right now." }],
@@ -119,14 +119,14 @@ const GUILD_ERR_COPY: [RegExp, FriendlyError][] = [
   [/caller is not the worker/, { title: "Only the claiming worker can do that." }],
   [/poster cannot claim/, { title: "The poster can’t claim their own quest." }],
   [/deadline has passed/, { title: "The quest deadline has passed." }],
-  [/lease has expired/, { title: "The claim lease has expired — the quest is open again." }],
+  [/lease has expired/, { title: "The claim lease has expired. The quest is open again." }],
   [/review window is still open/, { title: "The review window hasn’t ended yet." }],
   [/review window has closed/, {
     title: "The review window has closed.",
     hint: "The worker can claim the payout now.",
   }],
   [/deadline has not passed/, { title: "The quest deadline hasn’t passed yet." }],
-  [/pending submission/, { title: "There’s a pending submission — no refund or cancel now." }],
+  [/pending submission/, { title: "There’s a pending submission; no refund or cancel now." }],
   [/proof URL is required/, { title: "A proof URL is required." }],
   [/proof URL exceeds 300 bytes/, { title: "The proof URL is over 300 bytes." }],
   [/note exceeds 500 bytes/, { title: "The note is over 500 bytes." }],

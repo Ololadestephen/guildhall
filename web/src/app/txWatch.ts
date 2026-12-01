@@ -68,7 +68,7 @@ export function watchTx(hash: string, label: string): void {
     }
     if (Date.now() - started > TIMEOUT_MS) {
       w.phase = "unknown";
-      w.log = "Confirmation took too long — check the tx on Gnoscan before retrying.";
+      w.log = "Confirmation took too long. Check the tx on Gnoscan before retrying.";
       clearInterval(timer);
       timers.delete(hash);
       notify();

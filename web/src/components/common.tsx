@@ -2,7 +2,7 @@
 
 import { Link } from "react-router-dom";
 import { ContractStatus } from "../chain/rules";
-import { AGENT_ADDRESS } from "../chain/config";
+import { AGENT_ADDRESS, CHAIN_NAME } from "../chain/config";
 import { useToast } from "../app/toast";
 import { Icon } from "./icons";
 
@@ -114,7 +114,7 @@ export function ReadError({ message, onRetry }: { message: string; onRetry: () =
 export function StaleNote() {
   return (
     <p className="access-note" role="status">
-      Showing the last successful read — reconnecting to Onyx…
+      Showing the last successful read; reconnecting to {CHAIN_NAME}…
     </p>
   );
 }
