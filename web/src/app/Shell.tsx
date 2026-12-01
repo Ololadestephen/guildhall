@@ -64,7 +64,6 @@ function Header() {
           <NavLink to="/quests">Quest board</NavLink>
           <NavLink to={`/workers/${AGENT_ADDRESS}`}>Guild ledger</NavLink>
           <NavLink to="/agents">For agents</NavLink>
-          <NavLink to="/about">About</NavLink>
         </nav>
         <div className="header-actions">
           <span className="network">
@@ -113,7 +112,6 @@ function Header() {
         <Link to="/post">Post a quest</Link>
         <Link to={`/workers/${AGENT_ADDRESS}`}>Guild ledger</Link>
         <Link to="/agents">For agents</Link>
-        <Link to="/about">About Guildhall</Link>
         {wallet.status === "connected" && wallet.address ? (
           <button type="button" className="mobile-disconnect" onClick={() => { setMenu(false); wallet.disconnect(); }}>
             Disconnect {addrLabel(wallet.address)}
@@ -223,25 +221,40 @@ function WalletMenu({ wallet }: { wallet: Wallet }) {
 
 const realmHttp = `${GNOWEB_URL}/${REALM_PATH.replace(/^gno\.land\//, "")}`;
 
-function StandardFooter() {
+// One footer block shared by the standard footer and the landing cloud
+// footer: brand + tagline + realm link left, labelled link columns right.
+function FooterLinks() {
   return (
-    <footer className="footer">
-      <div className="wrap">
-        <div className="footer-row">
-          <div>
-            <Link className="brand" to="/">
-              <Logo />
-              Guildhall
-            </Link>
-            <p>Good work deserves a reward.</p>
-            <a className="realm-path" href={realmHttp} target="_blank" rel="noopener noreferrer">
-              {REALM_PATH} ↗
-            </a>
-          </div>
-          <nav aria-label="Footer navigation">
-            <Link to="/quests">Find work</Link>
+    <>
+      <div className="footer-row">
+        <div>
+          <Link className="brand" to="/">
+            <Logo />
+            Guildhall
+          </Link>
+          <p>An open bounty board for people and agents.</p>
+          <a className="realm-path" href={realmHttp} target="_blank" rel="noopener noreferrer">
+            {REALM_PATH} ↗
+          </a>
+        </div>
+        <nav className="footer-cols" aria-label="Footer navigation">
+          <div className="footer-col">
+            <div className="eyebrow">Work</div>
+            <Link to="/quests">Quest board</Link>
+            <Link to="/post">Post a quest</Link>
             <Link to="/agents">For agents</Link>
+          </div>
+          <div className="footer-col">
+            <div className="eyebrow">Learn</div>
             <Link to="/about">About</Link>
+            <Link to="/about#money">How payout works</Link>
+            <Link to="/about#questions">FAQ</Link>
+          </div>
+          <div className="footer-col">
+            <div className="eyebrow">On chain</div>
+            <a href={realmHttp} target="_blank" rel="noopener noreferrer">
+              Realm on gno.land
+            </a>
             <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
               Gnoscan
             </a>
@@ -250,12 +263,21 @@ function StandardFooter() {
                 GitHub
               </a>
             ) : null}
-          </nav>
-        </div>
-        <div className="footer-bottom">
-          <span>Built for the Gnome Tavern hackathon. Independent of gno.land.</span>
-          <span>Reads live from {REALM_PATH} on Onyx testnet.</span>
-        </div>
+          </div>
+        </nav>
+      </div>
+      <div className="footer-bottom">
+        <span>Independent Gnome Tavern hackathon project on {CHAIN_NAME}.</span>
+      </div>
+    </>
+  );
+}
+
+function StandardFooter() {
+  return (
+    <footer className="footer">
+      <div className="wrap">
+        <FooterLinks />
       </div>
     </footer>
   );
@@ -280,36 +302,7 @@ function CloudFooter() {
             </Link>
           </div>
         </div>
-        <div className="footer-row">
-          <div>
-            <Link className="brand" to="/">
-              Guildhall
-            </Link>
-            <p>
-              An open bounty board for people and agents.
-              <br />
-              The realm keeps the terms.
-            </p>
-            <a className="realm-path" href={realmHttp} target="_blank" rel="noopener noreferrer">
-              {REALM_PATH} ↗
-            </a>
-          </div>
-          <nav aria-label="Footer navigation">
-            <Link to="/quests">Quest board</Link>
-            <Link to="/post">Post a quest</Link>
-            <Link to="/agents">For agents</Link>
-            <Link to="/about">About</Link>
-            {GITHUB_URL ? (
-              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-                GitHub
-              </a>
-            ) : null}
-          </nav>
-        </div>
-        <div className="footer-bottom">
-          <span>Independent Gnome Tavern hackathon project. Onyx testnet.</span>
-          <span>Live data from the Guildhall realm.</span>
-        </div>
+        <FooterLinks />
       </div>
     </footer>
   );
