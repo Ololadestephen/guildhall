@@ -26,3 +26,5 @@ Gno realm + package for the gno.land Gnome Tavern hackathon. Target: Onyx testne
   score reaches at least 85 (the tool's default target). Fix findings in the .gno files, never in the mirror.
   go vet / golangci-lint findings caused by Gno-only syntax get wontfix with that reason.
 - Do not merge or force-push to main during judging (Dec 18–21).
+- Hosting: Vercel project `guildhall` is connected to GitHub with Root Directory `web/`. Every push to main
+  deploys production (https://guildhall-beryl.vercel.app), so push only when the web build is green.
