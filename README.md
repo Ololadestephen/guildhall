@@ -12,8 +12,10 @@ when the review window closes in silence.
 
 ## Live links
 
-- Onyx realm (pending deploy): https://onyx.testnets.gno.land/r/nym-ololade001/guildhall/v1
-- Gnoscan (pending deploy): https://gnoscan.io/realms/details?path=gno.land%2Fr%2Fnym-ololade001%2Fguildhall%2Fv1&network=onyx
+- Web app: https://guildhall-beryl.vercel.app
+- Onyx realm (v2, live): https://onyx.testnets.gno.land/r/nym-ololade001/guildhall/v2
+- Gnoscan (v2): https://gnoscan.io/realms/details?path=gno.land%2Fr%2Fnym-ololade001%2Fguildhall%2Fv2&network=onyx
+- Earlier realm (v1 archive): https://onyx.testnets.gno.land/r/nym-ololade001/guildhall/v1
 - Demo video: pending
 
 ## How it works
