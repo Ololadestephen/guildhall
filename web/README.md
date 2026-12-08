@@ -10,6 +10,7 @@ Adena API (`window.adena`) behind a narrow `WalletProvider` interface.
 npm install
 npm run dev        # vite dev server, Onyx env from .env / .env.local
 npm run build      # production build into dist/
+npm run build:onyx # the Vercel build (Onyx config) into dist-onyx/
 npm run preview    # serve dist/ (default port 4173)
 ```
 
