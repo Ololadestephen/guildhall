@@ -6,6 +6,8 @@
 // DEFAULT_GAS_WANTED = 2_000_000_000. So we do not pass gas; the approval
 // sheet shows Adena's estimate.
 
+import { normalizeTxHash } from "../chain/txStatus";
+
 export interface AdenaResponse<T = unknown> {
   code: number;
   status: string; // "success" | "failure"
@@ -141,7 +143,7 @@ export function adenaProvider(): WalletProvider {
       const params: { messages: ContractMessage[]; memo?: string } = { messages: tx.messages };
       if (tx.memo !== undefined) params.memo = tx.memo;
       const d = await call(adena.DoContract(params), "Transaction");
-      return { hash: d.hash ?? "", height: d.height ?? "" };
+      return { hash: normalizeTxHash(d.hash ?? ""), height: d.height ?? "" };
     },
     async switchNetwork(chainId) {
       await call(adena.SwitchNetwork(chainId), "Switch network");

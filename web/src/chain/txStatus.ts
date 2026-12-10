@@ -70,6 +70,18 @@ interface TxResponse {
   error?: { code?: number; message?: string; data?: string };
 }
 
+/**
+ * Wallet tx hash -> the base64 form the RPC, indexer and Gnoscan use.
+ * Current Adena returns a 64-char hex hash; older builds returned base64.
+ */
+export function normalizeTxHash(hash: string): string {
+  const h = hash.trim().replace(/^0x/i, "");
+  if (!/^[0-9a-fA-F]{64}$/.test(h)) return hash.trim();
+  let bin = "";
+  for (let i = 0; i < 64; i += 2) bin += String.fromCharCode(parseInt(h.slice(i, i + 2), 16));
+  return btoa(bin);
+}
+
 /** base64 tx hash (indexer/Adena form) -> uppercase hex for /tx. */
 export function hashBase64ToHex(b64: string): string {
   const bin = atob(b64);
@@ -97,7 +109,8 @@ export async function fetchTxOutcome(hashBase64: string): Promise<TxOutcome | nu
   if (body.error) {
     // "tx not found" is an RPC error envelope, not a failed tx
     const msg = body.error.data ?? body.error.message ?? "";
-    if (/not found/i.test(msg)) return null;
+    // gno answers "Could not find tx result for hash" before inclusion
+    if (/not found|could not find/i.test(msg)) return null;
     throw new ChainError(`RPC error: ${msg}`, "network");
   }
   const tr = body.result?.tx_result;
