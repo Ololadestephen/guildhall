@@ -8,6 +8,7 @@ import {
   observedBlockTime,
   relativeBlocks,
   secondsToBlocks,
+  windowedBlockTime,
   type ChainTime,
 } from "../height";
 
@@ -63,6 +64,27 @@ describe("observedBlockTime", () => {
     expect(observedBlockTime(a, sample(101n, "2026-11-25T00:01:40Z", 0))).toBe(
       FALLBACK_BLOCK_SECONDS,
     );
+  });
+});
+
+describe("windowedBlockTime", () => {
+  const anchor = sample(1_000_000n, "2026-12-10T00:00:00Z", 0);
+  it("falls back until the span is wide enough", () => {
+    expect(windowedBlockTime(null, anchor)).toBe(FALLBACK_BLOCK_SECONDS);
+    expect(windowedBlockTime(anchor, sample(1_000_050n, "2026-12-10T00:05:00Z", 0))).toBe(
+      FALLBACK_BLOCK_SECONDS,
+    );
+  });
+  it("keeps far-off dates steady when recent blocks jitter", () => {
+    // Two polls 15 s apart: 5 blocks in 10 s, then 5 blocks in 25 s. A
+    // poll-to-poll estimate swings 2 s -> 5 s per block; the window doesn't.
+    const a = sample(1_002_000n, "2026-12-10T01:50:00Z", 0);
+    const b = sample(1_002_005n, "2026-12-10T01:50:25Z", 0);
+    const target = 1_590_000n;
+    const da = blockToTime(target, a, windowedBlockTime(anchor, a)).getTime();
+    const db = blockToTime(target, b, windowedBlockTime(anchor, b)).getTime();
+    expect(Math.abs(da - db)).toBeLessThan(2 * 3600 * 1000);
+    expect(windowedBlockTime(anchor, a)).toBeCloseTo(3.3);
   });
 });
 

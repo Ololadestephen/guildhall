@@ -12,10 +12,12 @@ import {
   type ReactNode,
 } from "react";
 import {
+  BLOCK_TIME_WINDOW,
   estimateHeight,
   FALLBACK_BLOCK_SECONDS,
+  fetchBlockSample,
   fetchChainTime,
-  observedBlockTime,
+  windowedBlockTime,
   type ChainTime,
 } from "../chain/height";
 
@@ -42,13 +44,18 @@ export function ChainTimeProvider({ children }: { children: ReactNode }) {
   const [blockSeconds, setBlockSeconds] = useState(FALLBACK_BLOCK_SECONDS);
   const watchers = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const prev = useRef<ChainTime | null>(null);
+  const anchor = useRef<ChainTime | null>(null);
 
   const tick = useCallback(async () => {
     try {
       const next = await fetchChainTime();
-      setBlockSeconds(observedBlockTime(prev.current, next));
-      prev.current = next;
+      if (!anchor.current) {
+        // A block far back gives a stable estimate from the first read; if it
+        // can't be fetched, this session's first sample becomes the anchor.
+        const back = next.height - BLOCK_TIME_WINDOW;
+        anchor.current = back > 0n ? await fetchBlockSample(back).catch(() => next) : next;
+      }
+      setBlockSeconds(windowedBlockTime(anchor.current, next));
       setSample(next);
     } catch {
       // keep the last sample; countdowns just stop advancing

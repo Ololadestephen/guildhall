@@ -1,6 +1,7 @@
 // Chain height + observed block time. /status returns latest_block_height and
-// latest_block_time; consecutive reads give a rolling block-time estimate with
-// a 3.3 s fallback (measured Onyx average).
+// latest_block_time; block time is measured against an anchor block far back
+// (/block?height=) so short-term jitter can't swing far-off dates, with a
+// 3.3 s fallback (measured Onyx average).
 
 import { RPC_URL } from "./config";
 import { ChainError } from "./qeval";
@@ -39,6 +40,33 @@ export async function fetchChainTime(): Promise<ChainTime> {
     at: si?.latest_block_time ? new Date(si.latest_block_time) : new Date(),
     fetchedAt: Date.now(),
   };
+}
+
+// Anchor ~2,000 blocks (~2 h) back; spans under 200 blocks are too noisy.
+export const BLOCK_TIME_WINDOW = 2000n;
+export const MIN_BLOCK_TIME_SPAN = 200n;
+
+interface BlockResponse {
+  result?: { block_meta?: { header?: { height?: string; time?: string } } };
+}
+
+export async function fetchBlockSample(height: bigint): Promise<ChainTime> {
+  let res: Response;
+  try {
+    res = await fetch(`${RPC_URL}/block?height=${height}`);
+  } catch (e) {
+    throw new ChainError(`RPC unreachable: ${(e as Error).message}`, "network");
+  }
+  if (!res.ok) throw new ChainError(`RPC HTTP ${res.status}`, "network");
+  const hdr = ((await res.json()) as BlockResponse).result?.block_meta?.header;
+  if (!hdr?.height || !hdr.time) throw new ChainError("unexpected /block shape", "shape");
+  return { height: BigInt(hdr.height), at: new Date(hdr.time), fetchedAt: Date.now() };
+}
+
+// Block time over a wide span; the fallback until the span is wide enough.
+export function windowedBlockTime(anchor: ChainTime | null, next: ChainTime): number {
+  if (!anchor || next.height - anchor.height < MIN_BLOCK_TIME_SPAN) return FALLBACK_BLOCK_SECONDS;
+  return observedBlockTime(anchor, next);
 }
 
 // Estimate the chain's height right now from a sample + block time.
