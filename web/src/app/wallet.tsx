@@ -297,7 +297,7 @@ function WalletDialog({
           board and public ledgers work without it. A wallet is only needed to
           post, claim, submit, review or claim a payout.
         </p>
-        <div className="provider">
+        <div className={detected ? "provider" : "provider missing"}>
           <div className="provider-text">
             <strong>Adena</strong>
             <small>
