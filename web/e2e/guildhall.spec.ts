@@ -476,3 +476,17 @@ test("(j) wallet menu: disconnect persists across reload, keyboard nav", async (
     timeout: 15_000,
   });
 });
+
+test("(k) board side card follows the wallet: connected shows the ledger, not Connect", async ({ page }) => {
+  await injectAdena(page, "poster");
+  await page.goto("/quests");
+  const walletBtn = page.locator(".header .wallet-btn").first();
+  const connectBtn = page.locator(".header").getByRole("button", { name: "Connect wallet" });
+  await expect(walletBtn.or(connectBtn)).toBeVisible({ timeout: 15_000 });
+  if (await connectBtn.isVisible()) await connectBtn.click();
+  await expect(walletBtn).toContainText("g1", { timeout: 15_000 });
+  const aside = page.locator("aside .side-note").first();
+  await expect(aside.getByRole("heading", { name: "You’re connected." })).toBeVisible();
+  await expect(aside.getByRole("link", { name: "Your ledger" })).toHaveAttribute("href", "/me");
+  await expect(aside.getByRole("button", { name: "Connect wallet" })).toHaveCount(0);
+});

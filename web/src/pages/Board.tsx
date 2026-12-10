@@ -10,7 +10,8 @@ import { NoticeCard, NoticeCardV2 } from "../components/NoticeCard";
 import { Icon } from "../components/icons";
 import CountUp from "../components/reactbits/CountUp";
 import { GnotCountUp } from "../components/GnotCountUp";
-import { QuestSkeleton, ReadError, StateBox, StaleNote } from "../components/common";
+import { addrLabel, QuestSkeleton, ReadError, StateBox, StaleNote } from "../components/common";
+import { formatGNOT } from "../chain/amount";
 import { useChainClock } from "../app/chainTime";
 import { useWallet } from "../app/wallet";
 import type { QuestViewV2 } from "../chain/types";
@@ -189,14 +190,38 @@ export function Board() {
               <Icon name="wallet" />
             </div>
             <div className="eyebrow">YOUR NEXT MOVE</div>
-            <h3>Pull up a chair.</h3>
-            <p>
-              Browse without a wallet. Connect Adena when you’re ready to claim
-              work or post your own.
-            </p>
-            <button type="button" className="btn secondary full small" onClick={wallet.connect}>
-              Connect wallet
-            </button>
+            {wallet.ready && wallet.address ? (
+              <>
+                <h3>You’re connected.</h3>
+                <p>
+                  <span className="mono">{addrLabel(wallet.address)}</span>
+                  {wallet.balance !== null ? ` · ${formatGNOT(wallet.balance)} GNOT` : ""}. Claim
+                  an open quest or post your own.
+                </p>
+                <Link className="btn secondary full small" to="/me">
+                  Your ledger
+                </Link>
+              </>
+            ) : wallet.address ? (
+              <>
+                <h3>Wrong network.</h3>
+                <p>Adena is connected, but not to {CHAIN_NAME}. Switch to claim or post.</p>
+                <button type="button" className="btn secondary full small" onClick={() => void wallet.switchChain()}>
+                  Switch to {CHAIN_NAME}
+                </button>
+              </>
+            ) : (
+              <>
+                <h3>Pull up a chair.</h3>
+                <p>
+                  Browse without a wallet. Connect Adena when you’re ready to claim
+                  work or post your own.
+                </p>
+                <button type="button" className="btn secondary full small" onClick={wallet.connect}>
+                  Connect wallet
+                </button>
+              </>
+            )}
           </div>
           <div className="side-note">
             <div className="eyebrow">A NOTE ON TRUST</div>
