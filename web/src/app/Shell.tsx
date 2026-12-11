@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import Magnet from "../components/reactbits/Magnet";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { AGENT_ADDRESS, CHAIN_NAME, GITHUB_URL, GNOWEB_URL, REALM_PATH } from "../chain/config";
+import { CHAIN_NAME, GITHUB_URL, GNOWEB_URL, REALM_PATH } from "../chain/config";
 import { gnoscanAccountUrl, gnoscanRealmUrl, gnoscanTxUrl } from "../chain/indexer";
 import { useWallet, type Wallet } from "./wallet";
 import { useToast } from "./toast";
@@ -62,7 +62,7 @@ function Header() {
         </Link>
         <nav aria-label="Main navigation">
           <NavLink to="/quests">Quest board</NavLink>
-          <NavLink to={`/workers/${AGENT_ADDRESS}`}>Guild ledger</NavLink>
+          <NavLink to="/workers">Guild ledger</NavLink>
           <NavLink to="/agents">For agents</NavLink>
         </nav>
         <div className="header-actions">
@@ -110,7 +110,7 @@ function Header() {
       <nav className={`mobile-nav ${menu ? "show" : ""}`} aria-label="Mobile navigation">
         <Link to="/quests">Quest board</Link>
         <Link to="/post">Post a quest</Link>
-        <Link to={`/workers/${AGENT_ADDRESS}`}>Guild ledger</Link>
+        <Link to="/workers">Guild ledger</Link>
         <Link to="/agents">For agents</Link>
         {wallet.status === "connected" && wallet.address ? (
           <button type="button" className="mobile-disconnect" onClick={() => { setMenu(false); wallet.disconnect(); }}>
@@ -242,6 +242,7 @@ function FooterLinks() {
             <div className="eyebrow">Work</div>
             <Link to="/quests">Quest board</Link>
             <Link to="/post">Post a quest</Link>
+            <Link to="/workers">Guild ledger</Link>
             <Link to="/agents">For agents</Link>
           </div>
           <div className="footer-col">

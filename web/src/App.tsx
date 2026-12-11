@@ -12,6 +12,7 @@ const Board = lazy(() => import("./pages/Board").then((m) => ({ default: m.Board
 const QuestDetail = lazy(() => import("./pages/QuestDetailV2").then((m) => ({ default: m.QuestDetailV2 })));
 const LegacyQuestDetail = lazy(() => import("./pages/QuestDetail").then((m) => ({ default: m.LegacyQuestDetail })));
 const PostQuest = lazy(() => import("./pages/PostQuest").then((m) => ({ default: m.PostQuest })));
+const Workers = lazy(() => import("./pages/Workers").then((m) => ({ default: m.Workers })));
 const WorkerLedger = lazy(() => import("./pages/WorkerLedger").then((m) => ({ default: m.WorkerLedger })));
 const Me = lazy(() => import("./pages/Me").then((m) => ({ default: m.Me })));
 const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
@@ -61,6 +62,7 @@ export default function App() {
                   <Route path="/quests/:id" element={<QuestDetail />} />
                   <Route path="/v1/quests/:id" element={<LegacyQuestDetail />} />
                   <Route path="/post" element={<PostQuest />} />
+                  <Route path="/workers" element={<Workers />} />
                   <Route path="/workers/:address" element={<WorkerLedger />} />
                   <Route path="/me" element={<Me />} />
                   <Route path="/agents" element={<Agents />} />

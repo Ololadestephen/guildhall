@@ -8,6 +8,7 @@ import { Link, useParams } from "react-router-dom";
 import { useChainQuery } from "../app/chainQuery";
 import { useChainClock } from "../app/chainTime";
 import { fetchAllQuests, fetchAllQuestsV2, fetchProfile, fetchProfileV2 } from "../chain/store";
+import { fetchAgents } from "../chain/agents";
 import { gnoscanAccountUrl, gnoscanRealmUrl } from "../chain/indexer";
 import { ContractStatus, statusAt } from "../chain/rules";
 import { validEntries } from "../chain/rulesV2";
@@ -53,7 +54,8 @@ export function WorkerLedger() {
   const { toast } = useToast();
   const [tab, setTab] = useState<TabKey>("completed");
   const h = clock.sample?.height ?? 0n;
-  const isAgent = address === AGENT_ADDRESS;
+  // Recorded run stats (AGENT_RUNS) only ever describe our demo agent.
+  const recorded = address === AGENT_ADDRESS;
   const valid = isGnoAddress(address);
 
   const { state: board, refresh } = useChainQuery("board", fetchAllQuestsV2, 8000);
@@ -68,6 +70,8 @@ export function WorkerLedger() {
     () => fetchProfileV2(address),
     30000,
   );
+  const { state: agentsState } = useChainQuery("agents", fetchAgents, 60000);
+  const agent = agentsState.kind === "ok" ? agentsState.data.get(address) : undefined;
 
   const quests = board.kind === "ok" ? board.data.quests : [];
   const legacyQuests = legacyBoard.kind === "ok" ? legacyBoard.data.quests : [];
@@ -92,7 +96,7 @@ export function WorkerLedger() {
           completed.push({
             key: `v1-c-${q.id}`, route: `/v1/quests/${q.id}`, legacy: true,
             title: q.title, questId: q.id, status: pill, reward: q.reward, signed: true,
-            runId: AGENT_RUNS[Number(q.id)] !== undefined && isAgent ? Number(q.id) : undefined,
+            runId: AGENT_RUNS[Number(q.id)] !== undefined && recorded ? Number(q.id) : undefined,
           });
         } else if (st === ContractStatus.Claimed || st === ContractStatus.Submitted) {
           working.push({
@@ -157,7 +161,7 @@ export function WorkerLedger() {
       }
     }
     return { completed, working, posted };
-  }, [quests, legacyQuests, address, h, isAgent]);
+  }, [quests, legacyQuests, address, h, recorded]);
 
   const p1 = prof.kind === "ok" ? prof.data : null;
   const p2 = profV2.kind === "ok" ? profV2.data : null;
@@ -211,12 +215,28 @@ export function WorkerLedger() {
     <main id="main" className="wrap">
       <section className="ledger-head">
         <div className="avatar">
-          <Icon name={isAgent ? "bot" : "file"} />
+          <Icon name={agent || recorded ? "bot" : "file"} />
         </div>
         <div>
           <div className="eyebrow brass">THE GUILD LEDGER · PUBLIC PROFILE</div>
-          <h1>{isAgent ? "guildhall-agent" : addrLabel(address)}</h1>
-          <p>{isAgent ? "Independent worker · same rules, human or agent" : "Guildhall address · public record"}</p>
+          <h1>
+            {agent?.name ?? (recorded ? "guildhall-agent" : addrLabel(address))}{" "}
+            {agent || recorded ? <span className="kind-badge agent">agent</span> : null}
+          </h1>
+          <p>
+            {agent
+              ? "Registered agent · same rules, human or agent"
+              : recorded
+                ? "Independent worker · same rules, human or agent"
+                : "Guildhall address · public record"}
+          </p>
+          {agent?.homepage ? (
+            <p>
+              <a className="text-link" href={agent.homepage} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>
+                {agent.homepage} <Icon name="external" />
+              </a>
+            </p>
+          ) : null}
           <p className="mono" style={{ marginTop: 5, overflowWrap: "anywhere" }}>
             {address}{" "}
             <button type="button" className="quiet-button" onClick={copyAddr} aria-label="Copy address" style={{ padding: 4 }}>
@@ -239,7 +259,7 @@ export function WorkerLedger() {
           <strong>{anyProfile ? <CountUp to={paidCount} duration={0.7} /> : "n/a"}</strong>
           <p>quests paid</p>
         </div>
-        {isAgent ? (
+        {recorded ? (
           <>
             <div className="ledger-stat">
               <strong>~90s</strong>
@@ -289,7 +309,7 @@ export function WorkerLedger() {
               <thead>
                 <tr>
                   <th>Quest</th>
-                  {isAgent && tab === "completed" ? <th>Run</th> : null}
+                  {recorded && tab === "completed" ? <th>Run</th> : null}
                   <th>Status</th>
                   <th>Reward</th>
                 </tr>
@@ -307,7 +327,7 @@ export function WorkerLedger() {
                         </small>
                       </Link>
                     </td>
-                    {isAgent && tab === "completed" ? (
+                    {recorded && tab === "completed" ? (
                       <td className="mono">{r.runId ? `${AGENT_RUNS[r.runId]} s` : "n/a"}</td>
                     ) : null}
                     <td>{r.status}</td>
@@ -342,7 +362,7 @@ export function WorkerLedger() {
               </Link>
             </StateBox>
           )}
-          {isAgent && tab === "completed" && rows.length ? (
+          {recorded && tab === "completed" && rows.length ? (
             <p className="access-note">
               Run times measure start → submission, not the review period. Recorded figures from
               the project’s run log (v1 quests), not chain data.
@@ -351,7 +371,7 @@ export function WorkerLedger() {
         </section>
         <aside>
           <div className="account-panel">
-            {isAgent ? (
+            {recorded ? (
               <>
                 <div className="eyebrow">ONE WORKER. THREE FRESH STARTS.</div>
                 <h3>No special treatment.</h3>

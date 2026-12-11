@@ -19,6 +19,8 @@ export const GNOWEB_URL: string =
   env.VITE_GNOWEB_URL ?? "https://onyx.testnets.gno.land";
 export const AGENT_ADDRESS: string =
   env.VITE_AGENT_ADDRESS ?? "g1tea8n2u3myrhf9g4jjr2hvlzp48feevt6l6h7s";
+export const AGENTS_REALM_PATH: string =
+  env.VITE_AGENTS_REALM_PATH ?? "gno.land/r/nym-ololade001/agents/v0";
 export const GITHUB_URL: string = env.VITE_GITHUB_URL ?? "https://github.com/Ololadestephen/guildhall";
 
 export const realmURL = `${GNOWEB_URL}/${REALM_PATH.replace(/^gno\.land\//, "")}`;

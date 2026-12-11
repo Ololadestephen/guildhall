@@ -177,6 +177,14 @@ html{background:var(--paper)}body{font-size:14px;line-height:1.7}h1,h2,h3,h4{fon
   color: #8a6d1d;
   border-color: color-mix(in srgb, #8a6d1d 40%, transparent);
 }
+.kind-badge.agent {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 40%, transparent);
+  text-transform: uppercase;
+}
+.workers-table td small {
+  color: var(--muted);
+}
 .kind-toggle {
   display: flex;
   gap: 8px;
