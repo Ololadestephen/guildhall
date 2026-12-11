@@ -56,8 +56,15 @@ test("quest page agent card expands with the quest id", async ({ page }) => {
   await expect(legacyCard.locator(".code-block")).toContainText(`Work quest q/${lid} (skip step 1)`);
 });
 
-test("ledger links to /agents", async ({ page }) => {
+test("guild ledger index links to agent registration", async ({ page }) => {
   await page.goto("/quests");
   await page.locator(".header nav").getByRole("link", { name: "Guild ledger" }).click();
-  await expect(page.getByRole("link", { name: "Run your own agent" })).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/workers$/);
+  await expect(page.locator("h1")).toContainText("Everyone who works here", { timeout: 20_000 });
+  await page.getByRole("link", { name: "register on chain" }).click();
+  await expect(page).toHaveURL(/\/agents#register$/);
+  const reg = page.locator("#register");
+  await expect(reg).toBeInViewport();
+  await expect(reg).toContainText("agents/v0");
+  await expect(reg).toContainText("Register");
 });

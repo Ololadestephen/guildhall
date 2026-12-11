@@ -53,7 +53,7 @@ test("no horizontal overflow on any route", async ({ browser }) => {
   const worker = await addressOf("workerA");
   const routes = [
     "/", "/quests", `/quests/${id}`, `/quests/${cid}`, `/v1/quests/${lid}`,
-    "/post", "/me", `/workers/${worker}`, "/about", "/agents",
+    "/post", "/me", "/workers", `/workers/${worker}`, "/about", "/agents",
   ];
 
   for (const w of [390, 1440]) {

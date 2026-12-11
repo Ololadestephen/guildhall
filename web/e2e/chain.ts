@@ -14,6 +14,8 @@ export const RPC = process.env.E2E_RPC ?? "http://127.0.0.1:26657";
 export const REALM = process.env.E2E_REALM ?? "gno.land/r/nym-ololade001/guildhall/v2";
 export const LEGACY_REALM =
   process.env.E2E_LEGACY_REALM ?? "gno.land/r/nym-ololade001/guildhall/v1";
+export const AGENTS_REALM =
+  process.env.E2E_AGENTS_REALM ?? "gno.land/r/nym-ololade001/agents/v0";
 export const CHAIN_ID = process.env.E2E_CHAIN_ID ?? "dev";
 
 // gnodev's default deployer (contribs/gnodev → integration.DefaultAccount_*).

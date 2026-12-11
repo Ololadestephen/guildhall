@@ -2,7 +2,7 @@
 
 import { Link } from "react-router-dom";
 import { ContractStatus } from "../chain/rules";
-import { AGENT_ADDRESS, CHAIN_NAME } from "../chain/config";
+import { CHAIN_NAME } from "../chain/config";
 import { formatGNOT } from "../chain/amount";
 import { useToast } from "../app/toast";
 import { Icon } from "./icons";
@@ -43,9 +43,8 @@ export function StatusPill({ status }: { status: ContractStatus }) {
   return <span className={`pill ${pillClass(status)}`}>{statusLabel(status)}</span>;
 }
 
-/** Display label for an address: known alias or shortened g1… form. */
+/** Display label for an address: shortened g1… form. */
 export function addrLabel(address: string): string {
-  if (address === AGENT_ADDRESS) return "guildhall-agent";
   if (address.length <= 16) return address;
   return `${address.slice(0, 10)}…${address.slice(-6)}`;
 }
