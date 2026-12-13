@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -264,4 +265,23 @@ func TestRender(cur realm, t *testing.T) {
 	out = Render("<script>alert(1)</script>")
 	contains(t, out, "Not found")
 	notContains(t, out, "<script>")
+}
+
+func TestRender_IndexCap(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(1000)
+	// 105 registrations; the index renders the 100 most recent.
+	for i := 0; i < maxIndexRows+5; i++ {
+		a := testutils.TestAddress("agent" + strconv.Itoa(i))
+		testing.SetRealm(testing.NewUserRealm(a))
+		Register(cross(cur), "agent-"+strconv.Itoa(i), "")
+	}
+	out := Render("")
+	contains(t, out, "**Registered:** 105")
+	uassert.Equal(t, maxIndexRows, strings.Count(out, "agents/v0:g1"))
+	contains(t, out, "…and 5 more registered agents")
+	// Most recent first: the last registered shows, the first doesn't.
+	// (sanitize escapes "-" to "\-" in table cells.)
+	contains(t, out, "agent\\-104")
+	notContains(t, out, "agent\\-0 |")
 }

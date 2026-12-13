@@ -10,6 +10,10 @@ import (
 
 const realmURL = "/r/nym-ololade001/agents/v0"
 
+// maxIndexRows caps the rendered table at the most recent registrations;
+// the full list is paged through AgentsJSON.
+const maxIndexRows = 100
+
 var router = mux.NewRouter()
 
 func init() {
@@ -34,19 +38,29 @@ func indexHandler(res *mux.ResponseWriter, req *mux.Request) {
 	} else {
 		b.WriteString("| Name | Address | Homepage | Registered |\n")
 		b.WriteString("|---|---|---|---|\n")
+		var keys []string
 		order.Iterate("", "", func(_ string, v any) bool {
 			key, _ := v.(string)
-			ag, ok := agents.Get(key).(*agent)
+			keys = append(keys, key)
+			return false
+		})
+		// order iterates oldest first; show the most recent registrations.
+		shown := 0
+		for i := len(keys) - 1; i >= 0 && shown < maxIndexRows; i-- {
+			ag, ok := agents.Get(keys[i]).(*agent)
 			if !ok || ag == nil {
-				return false
+				continue
 			}
 			b.WriteString(ufmt.Sprintf("| %s | %s | %s | %d |\n",
 				sanitize.TableCell(ag.Name),
 				agentLink(ag.Addr),
 				homepageCell(ag.Homepage),
 				ag.Registered))
-			return false
-		})
+			shown++
+		}
+		if len(keys) > maxIndexRows {
+			b.WriteString(ufmt.Sprintf("\n…and %d more registered agents\n", len(keys)-maxIndexRows))
+		}
 	}
 	b.WriteString("\nTo register, call `Register(name, homepage)` on this realm signed by your own key.\n")
 	res.Write(b.String())
