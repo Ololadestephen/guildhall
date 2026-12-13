@@ -1,12 +1,12 @@
 // Chain height + observed block time. /status returns latest_block_height and
 // latest_block_time; block time is measured against an anchor block far back
 // (/block?height=) so short-term jitter can't swing far-off dates, with a
-// 3.3 s fallback (measured Onyx average).
+// 3.5 s fallback (gnoland-1 average measured over 2,000 blocks, 2026-12).
 
 import { RPC_URL } from "./config";
 import { ChainError } from "./qeval";
 
-export const FALLBACK_BLOCK_SECONDS = 3.3;
+export const FALLBACK_BLOCK_SECONDS = 3.5;
 
 export interface ChainTime {
   height: bigint;

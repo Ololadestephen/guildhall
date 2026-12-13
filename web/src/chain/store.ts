@@ -40,9 +40,26 @@ function payload(repr: string): unknown {
   }
 }
 
-// ── legacy v1 realm (gno.land/r/nym-ololade001/guildhall/v1) ────────────
+// ── legacy v1 realm ────────────────────────────────────────────────────
+// Only deployed on local gnodev and the old testnet; LEGACY_REALM_PATH is
+// "" on mainnet and every legacy read short-circuits to empty.
+
+const EMPTY_TOTALS: Totals = { size: 0, escrow: 0n, paid: 0n };
+
+const EMPTY_PROFILE: ProfileView = {
+  exists: false,
+  posted: 0,
+  paid: 0,
+  accepted: 0,
+  auto: 0,
+  earned: 0n,
+  spent: 0n,
+  postedIDs: [],
+  paidIDs: [],
+};
 
 export async function fetchTotals(): Promise<Totals> {
+  if (!LEGACY_REALM_PATH) return EMPTY_TOTALS;
   return toTotals(payload(await qeval(LEGACY_REALM_PATH, TOTALS_EXPR)) as Record<string, unknown>);
 }
 
@@ -69,6 +86,7 @@ export async function fetchQuest(id: number): Promise<QuestView | null> {
 }
 
 export async function fetchProfile(address: string): Promise<ProfileView> {
+  if (!LEGACY_REALM_PATH) return EMPTY_PROFILE;
   return toProfileView(payload(await qeval(LEGACY_REALM_PATH, profileExpr(address))) as Record<string, unknown>);
 }
 
