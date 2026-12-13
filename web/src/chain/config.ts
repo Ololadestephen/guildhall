@@ -3,7 +3,8 @@ const env = import.meta.env;
 export const CHAIN_ID: string = env.VITE_CHAIN_ID ?? "onyx-1";
 export const CHAIN_NAME: string = env.VITE_CHAIN_NAME ?? "Onyx testnet";
 export const RPC_URL: string =
-  env.VITE_RPC_URL ?? "https://rpc.onyx.testnets.gno.land:443";
+  // Temporary: Onyx's official RPC is down; Onbloc's community node serves onyx-1.
+  env.VITE_RPC_URL ?? "https://onyx.rpc.onbloc.xyz";
 export const INDEXER_URL: string =
   env.VITE_INDEXER_URL ??
   "https://indexer.onyx.testnets.gno.land/graphql/query";
