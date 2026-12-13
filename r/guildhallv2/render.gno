@@ -15,8 +15,8 @@ import (
 const (
 	realmPath = "gno.land/r/nym-ololade001/guildhall/v2"
 	realmURL  = "/r/nym-ololade001/guildhall/v2"
-	rpcURL    = "https://rpc.onyx.testnets.gno.land:443"
-	chainID   = "onyx-1"
+	rpcURL    = "https://rpc.gno.land:443"
+	chainID   = "gnoland-1"
 )
 
 var router = mux.NewRouter()
@@ -124,7 +124,10 @@ func liveSummary(q quest, h int64) string {
 		case "judging":
 			return ufmt.Sprintf("judging %d entries, ends at block %d", qq.EntryCount(), qq.JudgeEnd())
 		case "unsettled":
-			return ufmt.Sprintf("%d entries, awaiting the split", qq.EntryCount())
+			if n := validEntries(qq); n > 0 {
+				return ufmt.Sprintf("%d entries, awaiting the split", n)
+			}
+			return "no valid entries, refundable to the poster"
 		}
 		return qq.State().String()
 	}
@@ -243,6 +246,17 @@ func writeEntriesList(b *strings.Builder, q *guild.ContestQuest) {
 		}
 		b.WriteString(line + "\n")
 	}
+}
+
+// validEntries counts the contest entries the split would pay.
+func validEntries(q *guild.ContestQuest) int {
+	n := 0
+	for i := 0; i < q.EntryCount(); i++ {
+		if !q.Entry(i).Disqualified {
+			n++
+		}
+	}
+	return n
 }
 
 func profileHandler(res *mux.ResponseWriter, req *mux.Request) {

@@ -562,6 +562,26 @@ func TestRender_Smoke(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(cp, "-func Submit"))
 }
 
+func TestRender_UnsettledContest(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.IssueCoins(realmAddr(), ugnot(10000000))
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.SetOriginSend(ugnot(5000000))
+	PostContest(cross(cur), "empty contest", "", 3, review, deadline)
+	testing.SetOriginSend(ugnot(5000000))
+	idFull := PostContest(cross(cur), "full contest", "", 3, review, deadline)
+	testing.SetRealm(testing.NewUserRealm(w1))
+	Submit(cross(cur), idFull, "https://e", "")
+
+	// Judging lapsed on both: only the contest with entries awaits a split.
+	testing.SetHeight(deadline + review + 1)
+	board := Render("")
+	uassert.True(t, strings.Contains(board, "no valid entries, refundable to the poster"))
+	uassert.True(t, strings.Contains(board, "awaiting the split"))
+	uassert.False(t, strings.Contains(board, "0 entries"))
+}
+
 // TestAward_PaidTotal guards the regression where Award counted the reward
 // in paidTotal twice (once inline, once via recordPayout).
 func TestAward_PaidTotal(cur realm, t *testing.T) {

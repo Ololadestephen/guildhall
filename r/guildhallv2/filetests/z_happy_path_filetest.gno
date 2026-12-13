@@ -83,8 +83,8 @@ func main(cur realm) {
 // Replace `<key>` with your gnokey name:
 //
 // ```sh
-// gnokey maketx call -pkgpath gno.land/r/nym-ololade001/guildhall/v2 -func Claim -args 1 -gas-fee 1000000ugnot -gas-wanted 50000000 -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
-// gnokey maketx call -pkgpath gno.land/r/nym-ololade001/guildhall/v2 -func Cancel -args 1 -gas-fee 1000000ugnot -gas-wanted 50000000 -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
+// gnokey maketx call -pkgpath gno.land/r/nym-ololade001/guildhall/v2 -func Claim -args 1 -gas-fee 1000000ugnot -gas-wanted 50000000 -chainid gnoland-1 -remote https://rpc.gno.land:443 <key>
+// gnokey maketx call -pkgpath gno.land/r/nym-ololade001/guildhall/v2 -func Cancel -args 1 -gas-fee 1000000ugnot -gas-wanted 50000000 -chainid gnoland-1 -remote https://rpc.gno.land:443 <key>
 // ```
 //
 // [Back to the board](/r/nym-ololade001/guildhall/v2)
