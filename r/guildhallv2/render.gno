@@ -70,7 +70,7 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 		}
 		return false
 	})
-	sortByRewardDesc(open)
+	top := topByReward(open, maxBoardRows)
 	// active iterates in id order; newest first reads better for the
 	// in-progress list.
 	reverseQuests(live)
@@ -87,7 +87,7 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 	} else {
 		b.WriteString("| Quest | Kind | Reward | Deadline |\n")
 		b.WriteString("|---|---|---|---|\n")
-		for _, q := range open[:minInt(len(open), maxBoardRows)] {
+		for _, q := range top {
 			b.WriteString(ufmt.Sprintf("| %s | %s | %s | %d |\n",
 				questLink(q.ID(), sanitize.TableCell(q.Title())), kindBadge(q),
 				formatGNOT(rewardOf(q)), q.Deadline()))
@@ -484,17 +484,32 @@ func minInt(a, b int) int {
 	return b
 }
 
-// sortByRewardDesc orders quests by reward, highest first, then by id.
-func sortByRewardDesc(qs []quest) {
-	for i := 1; i < len(qs); i++ {
-		for j := i; j > 0; j-- {
-			a, b := qs[j-1], qs[j]
-			if rewardOf(a) > rewardOf(b) || (rewardOf(a) == rewardOf(b) && a.ID() < b.ID()) {
-				break
-			}
-			qs[j-1], qs[j] = qs[j], qs[j-1]
+// topByReward returns up to k quests ordered by reward, highest first, then
+// by id. It keeps a sorted window of k, so a crowded board costs O(n·k)
+// rather than a full O(n²) sort.
+func topByReward(qs []quest, k int) []quest {
+	out := make([]quest, 0, k)
+	for _, q := range qs {
+		i := len(out)
+		for i > 0 && rewardBefore(q, out[i-1]) {
+			i--
 		}
+		if i >= k {
+			continue
+		}
+		if len(out) < k {
+			out = append(out, nil)
+		}
+		copy(out[i+1:], out[i:len(out)-1])
+		out[i] = q
 	}
+	return out
+}
+
+// rewardBefore reports whether a ranks above b: higher reward, then lower id.
+func rewardBefore(a, b quest) bool {
+	ra, rb := rewardOf(a), rewardOf(b)
+	return ra > rb || (ra == rb && a.ID() < b.ID())
 }
 
 // formatGNOT renders ugnot as GNOT with up to six decimals, trimmed.

@@ -806,3 +806,27 @@ func TestRender_BoardLiveCap(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(board,
 		"…and 1 more in progress on [the site](https://guildhall.heclab.xyz/quests)"))
 }
+
+func TestRender_BoardTopByReward(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(realmAddr(), ugnot(1000000*60))
+	// 55 quests at 0.15 GNOT, then two big ones posted last: they must
+	// still lead the capped table, highest first, ties by lower id.
+	for i := 0; i < maxBoardRows+5; i++ {
+		testing.SetOriginSend(ugnot(150000))
+		PostSlots(cross(cur), "small"+strconv.Itoa(i), "", 1, lease, review, deadline)
+	}
+	testing.SetOriginSend(ugnot(3000000))
+	PostSlots(cross(cur), "bigthree", "", 1, lease, review, deadline)
+	testing.SetOriginSend(ugnot(5000000))
+	PostSlots(cross(cur), "bigfive", "", 1, lease, review, deadline)
+	board := Render("")
+	five, three, first := strings.Index(board, "bigfive"), strings.Index(board, "bigthree"), strings.Index(board, "small0]")
+	urequire.True(t, five >= 0 && three >= 0 && first >= 0)
+	uassert.True(t, five < three && three < first)
+	uassert.Equal(t, maxBoardRows, strings.Count(board, ":q/"))
+	uassert.False(t, strings.Contains(board, "small48]"))
+	uassert.True(t, strings.Contains(board, "small47]"))
+}
