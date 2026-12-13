@@ -17,7 +17,12 @@ const (
 	realmURL  = "/r/nym-ololade001/guildhall/v2"
 	rpcURL    = "https://rpc.gno.land:443"
 	chainID   = "gnoland-1"
+	siteURL   = "https://guildhall.heclab.xyz"
 )
+
+// maxBoardRows caps each board section's rendered rows; the site lists
+// every quest, gnoweb only needs the highlights.
+const maxBoardRows = 50
 
 var router = mux.NewRouter()
 
@@ -66,6 +71,9 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 		return false
 	})
 	sortByRewardDesc(open)
+	// active iterates in id order; newest first reads better for the
+	// in-progress list.
+	reverseQuests(live)
 
 	var b strings.Builder
 	b.WriteString("# Guildhall\n\n")
@@ -79,19 +87,27 @@ func boardHandler(res *mux.ResponseWriter, req *mux.Request) {
 	} else {
 		b.WriteString("| Quest | Kind | Reward | Deadline |\n")
 		b.WriteString("|---|---|---|---|\n")
-		for _, q := range open {
+		for _, q := range open[:minInt(len(open), maxBoardRows)] {
 			b.WriteString(ufmt.Sprintf("| %s | %s | %s | %d |\n",
 				questLink(q.ID(), sanitize.TableCell(q.Title())), kindBadge(q),
 				formatGNOT(rewardOf(q)), q.Deadline()))
 		}
 		b.WriteString("\n")
+		if len(open) > maxBoardRows {
+			b.WriteString(ufmt.Sprintf("…and %d more open quests on [the site](%s/quests)\n\n",
+				len(open)-maxBoardRows, siteURL))
+		}
 	}
 
 	if len(live) > 0 {
 		b.WriteString("## In progress\n\n")
-		for _, q := range live {
+		for _, q := range live[:minInt(len(live), maxBoardRows)] {
 			b.WriteString("- " + questLink(q.ID(), sanitize.InlineText(q.Title())) +
 				" " + kindBadge(q) + " — " + liveSummary(q, h) + "\n")
+		}
+		if len(live) > maxBoardRows {
+			b.WriteString(ufmt.Sprintf("\n…and %d more in progress on [the site](%s/quests)\n",
+				len(live)-maxBoardRows, siteURL))
 		}
 		b.WriteString("\n")
 	}
@@ -337,6 +353,8 @@ an equal split when the poster goes quiet.
 
 ## The rules
 
+- Minimum reward: each slots share and each contest reward must be at
+  least 0.1 GNOT.
 - A contest reward must be at least one ugnot per possible entry, so a
   split never pays zero.
 - A claim lasts LeaseBlocks; once it lapses the slot opens again.
@@ -449,6 +467,21 @@ func questLink(id uint64, text string) string {
 // userLink renders an absolute link to a profile page.
 func userLink(a address) string {
 	return ufmt.Sprintf("[%s](%s:u/%s)", a.String(), realmURL, a.String())
+}
+
+// reverseQuests flips a slice in place (live list: newest id first).
+func reverseQuests(qs []quest) {
+	for i, j := 0, len(qs)-1; i < j; i, j = i+1, j-1 {
+		qs[i], qs[j] = qs[j], qs[i]
+	}
+}
+
+// minInt keeps gno happy: no builtin min in this version.
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 // sortByRewardDesc orders quests by reward, highest first, then by id.

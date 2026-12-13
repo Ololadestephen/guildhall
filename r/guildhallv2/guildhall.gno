@@ -35,6 +35,11 @@ var (
 	paidTotal   int64 // ugnot paid out to workers, all time
 )
 
+// minShareUgnot is the smallest reward a post may lock: each slots share
+// and each contest reward must reach it (0.1 GNOT), or the quest is dust
+// that costs more in fees than it pays out.
+const minShareUgnot int64 = 100000
+
 // quest is the realm's read-only handle on either quest kind. Crossing
 // functions and Render only ever call getters on it, never methods that
 // mutate a stored quest outside the audited transitions.
@@ -80,6 +85,9 @@ func PostSlots(cur realm, title, spec string, slots int, leaseBlocks, reviewBloc
 	if len(sent) != 1 || sent[0].Denom != "ugnot" || sent[0].Amount <= 0 {
 		panic("attach a positive ugnot reward with -send")
 	}
+	if slots > 0 && sent[0].Amount/int64(slots) < minShareUgnot {
+		panic("each slot must pay at least 0.1 GNOT")
+	}
 	poster := cur.Previous().Address()
 	h := runtime.ChainHeight()
 	id := uint64(questSeq.Next())
@@ -110,6 +118,9 @@ func PostContest(cur realm, title, spec string, maxEntries int, reviewBlocks, de
 	sent := unsafe.OriginSend()
 	if len(sent) != 1 || sent[0].Denom != "ugnot" || sent[0].Amount <= 0 {
 		panic("attach a positive ugnot reward with -send")
+	}
+	if sent[0].Amount < minShareUgnot {
+		panic("contest reward must be at least 0.1 GNOT")
 	}
 	poster := cur.Previous().Address()
 	h := runtime.ChainHeight()

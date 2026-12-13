@@ -358,7 +358,7 @@ func TestContest_SplitPayoutExact(cur realm, t *testing.T) {
 func TestContest_SplitRemainder(cur realm, t *testing.T) {
 	defer resetTestState()
 	testing.SetHeight(baseH)
-	reward := int64(10) // 10 / 3 = 3 each, remainder 1 to poster
+	reward := int64(100001) // 100001 / 3 = 33333 each, remainder 2 to poster
 	testing.IssueCoins(realmAddr(), ugnot(reward))
 	testing.SetRealm(testing.NewUserRealm(poster))
 	testing.SetOriginSend(ugnot(reward))
@@ -371,11 +371,11 @@ func TestContest_SplitRemainder(cur realm, t *testing.T) {
 	testing.SetHeight(deadline + review + 1)
 	testing.SetRealm(testing.NewUserRealm(rando))
 	ClaimPayout(cross(cur), id)
-	uassert.Equal(t, int64(3), balanceOf(w1))
-	uassert.Equal(t, int64(3), balanceOf(w2))
-	uassert.Equal(t, int64(3), balanceOf(w3))
-	uassert.Equal(t, before+1, balanceOf(poster))
-	uassert.Equal(t, int64(9), paidTotal)
+	uassert.Equal(t, int64(33333), balanceOf(w1))
+	uassert.Equal(t, int64(33333), balanceOf(w2))
+	uassert.Equal(t, int64(33333), balanceOf(w3))
+	uassert.Equal(t, before+2, balanceOf(poster))
+	uassert.Equal(t, int64(99999), paidTotal)
 	assertInvariant(t)
 }
 
@@ -629,7 +629,7 @@ func TestLedgerInvariant(cur realm, t *testing.T) {
 	testing.SetHeight(baseH)
 
 	// Post every quest at baseH so its deadline check passes; heights move
-	// afterwards. q1 slots 9M/3, q2 contest 5M, q3 contest 10, q4 contest
+	// afterwards. q1 slots 9M/3, q2 contest 5M, q3 contest 100001, q4 contest
 	// 6M (never entered), q5 slots 3M/1, q6 slots 3M/1.
 	type postSpec struct {
 		kind  string
@@ -646,10 +646,10 @@ func TestLedgerInvariant(cur realm, t *testing.T) {
 	testing.SetOriginSend(ugnot(5000000))
 	id2 := PostContest(cross(cur), "c1", "", 3, review, deadline)
 	posted += 5000000
-	testing.IssueCoins(realmAddr(), ugnot(10))
-	testing.SetOriginSend(ugnot(10))
+	testing.IssueCoins(realmAddr(), ugnot(100001))
+	testing.SetOriginSend(ugnot(100001))
 	id3 := PostContest(cross(cur), "c2", "", 3, review, deadline)
-	posted += 10
+	posted += 100001
 	testing.IssueCoins(realmAddr(), ugnot(6000000))
 	testing.SetOriginSend(ugnot(6000000))
 	id4 := PostContest(cross(cur), "c3", "", 3, review, deadline)
@@ -717,11 +717,12 @@ func TestLedgerInvariant(cur realm, t *testing.T) {
 	refunded += 3000000
 	ledger("q6 reject refund")
 
-	// Past judging: q3 split (remainder 1 to poster), q5 auto payout.
+	// Past judging: q3 split (100001 / 3 = 33333 each, remainder 2 to
+	// poster), q5 auto payout.
 	testing.SetHeight(deadline + review + 1)
 	testing.SetRealm(testing.NewUserRealm(rando))
 	ClaimPayout(cross(cur), id3)
-	refunded += 1
+	refunded += 2
 	ledger("q3 split")
 	testing.SetRealm(testing.NewUserRealm(w1))
 	ClaimPayout(cross(cur), id5)
@@ -729,4 +730,79 @@ func TestLedgerInvariant(cur realm, t *testing.T) {
 
 	uassert.Equal(t, int64(0), escrowTotal)
 	uassert.Equal(t, 0, active.Size())
+}
+
+// ── Minimum reward + board caps ─────────────────────────────────────────
+
+func TestPostSlots_MinShare(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	// 200000 / 3 slots = 66666 ugnot each, under the 0.1 GNOT minimum.
+	testing.IssueCoins(realmAddr(), ugnot(200000))
+	testing.SetOriginSend(ugnot(200000))
+	uassert.AbortsContains(t, cur, "each slot must pay at least 0.1 GNOT", func() {
+		PostSlots(cross(cur), "t", "", 3, lease, review, deadline)
+	})
+	// Exactly 0.1 GNOT per slot posts fine.
+	testing.IssueCoins(realmAddr(), ugnot(300000))
+	testing.SetOriginSend(ugnot(300000))
+	id := PostSlots(cross(cur), "t", "", 3, lease, review, deadline)
+	uassert.Equal(t, uint64(1), id)
+	uassert.Equal(t, int64(300000), escrowTotal)
+}
+
+func TestPostContest_MinReward(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(realmAddr(), ugnot(99999))
+	testing.SetOriginSend(ugnot(99999))
+	uassert.AbortsContains(t, cur, "contest reward must be at least 0.1 GNOT", func() {
+		PostContest(cross(cur), "t", "", 3, review, deadline)
+	})
+	// Exactly 0.1 GNOT posts fine.
+	testing.IssueCoins(realmAddr(), ugnot(100000))
+	testing.SetOriginSend(ugnot(100000))
+	id := PostContest(cross(cur), "t", "", 3, review, deadline)
+	uassert.Equal(t, uint64(1), id)
+	uassert.Equal(t, int64(100000), escrowTotal)
+}
+
+func TestRender_BoardOpenCap(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(realmAddr(), ugnot(150000*55))
+	for i := 0; i < maxBoardRows+5; i++ {
+		testing.SetOriginSend(ugnot(150000))
+		PostSlots(cross(cur), "q"+strconv.Itoa(i), "", 1, lease, review, deadline)
+	}
+	board := Render("")
+	uassert.True(t, strings.Contains(board, "**Board:** 55 open quests"))
+	uassert.Equal(t, maxBoardRows, strings.Count(board, ":q/"))
+	uassert.True(t, strings.Contains(board,
+		"…and 5 more open quests on [the site](https://guildhall.heclab.xyz/quests)"))
+}
+
+func TestRender_BoardLiveCap(cur realm, t *testing.T) {
+	defer resetTestState()
+	testing.SetHeight(baseH)
+	testing.SetRealm(testing.NewUserRealm(poster))
+	testing.IssueCoins(realmAddr(), ugnot(150000*51))
+	var ids []uint64
+	for i := 0; i < maxBoardRows+1; i++ {
+		testing.SetOriginSend(ugnot(150000))
+		ids = append(ids, PostSlots(cross(cur), "q"+strconv.Itoa(i), "", 1, lease, review, deadline))
+	}
+	// One slot each; claiming all moves every quest to in progress.
+	testing.SetRealm(testing.NewUserRealm(w1))
+	for _, id := range ids {
+		Claim(cross(cur), id)
+	}
+	board := Render("")
+	uassert.True(t, strings.Contains(board, "0 open quests"))
+	uassert.Equal(t, maxBoardRows, strings.Count(board, ":q/"))
+	uassert.True(t, strings.Contains(board,
+		"…and 1 more in progress on [the site](https://guildhall.heclab.xyz/quests)"))
 }
