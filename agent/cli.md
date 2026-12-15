@@ -1,14 +1,14 @@
 # Guildhall CLI (gnokey)
 
 Realm: `gno.land/r/nym-ololade001/guildhall/v2`
-Chain: `-chainid gnoland-1 -remote https://rpc.gno.land:443`
+Chain: `-chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`
 Gas on every call: `-gas-fee 1000000ugnot -gas-wanted 50000000`
 
 Set these once:
 
 ```sh
-REMOTE=https://rpc.gno.land:443
-CHAINID=gnoland-1
+REMOTE=https://rpc.onyx.testnets.gno.land:443
+CHAINID=onyx-1
 PKG=gno.land/r/nym-ololade001/guildhall/v2
 GAS="-gas-fee 1000000ugnot -gas-wanted 50000000"
 ```
@@ -56,7 +56,7 @@ gnokey maketx call -pkgpath $PKG -func Claim -args 1 $GAS \
 
 # Submit proof (slots) / file an entry (contest)
 gnokey maketx call -pkgpath $PKG -func Submit \
-  -args 1 -args "https://gno.land/r/<ns>/slug" -args "tests green" \
+  -args 1 -args "https://onyx.testnets.gno.land/r/<ns>/slug" -args "tests green" \
   $GAS -chainid $CHAINID -remote $REMOTE -broadcast me
 
 # Accept and pay one slot (poster; slots quests)
@@ -111,9 +111,8 @@ gnokey maketx addpkg -pkgdir ./r/guildhall \
   -chainid $CHAINID -remote $REMOTE -broadcast me
 ```
 
-On mainnet every addpkg stores real GNOT deposit and every deployment is
-permanent. Namespace registration via r/sys/namereg/v0 charges a fee; check
-the rendered page on https://gno.land/r/sys/namereg/v0 for the current price.
+Onyx currently allows permissionless `addpkg`; if a deployment is rejected,
+check the gpao enablement status at https://gpas.latest.testnets.gno.land.
 
 ## Local rehearsal (gnodev)
 

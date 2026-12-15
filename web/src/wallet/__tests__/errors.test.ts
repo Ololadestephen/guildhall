@@ -96,11 +96,11 @@ describe("realmErrorCopy (guild.Err* log strings)", () => {
     expect(realmErrorCopy("guild: proof URL exceeds 300 bytes")!.title).toMatch(/300 bytes/);
     expect(realmErrorCopy("guild: reason exceeds 500 bytes")!.title).toMatch(/500 bytes/);
   });
-  it("points insufficient funds at topping up", () => {
+  it("points insufficient funds at the faucet", () => {
     expect(realmErrorCopy("insufficient coins for storage deposit")!.title).toBe(
       "Not enough GNOT for this.",
     );
-    expect(realmErrorCopy("insufficient coins for storage deposit")!.hint).toMatch(/some GNOT/);
+    expect(realmErrorCopy("insufficient coins for storage deposit")!.hint).toMatch(/faucet/);
     expect(realmErrorCopy("out of gas")!.title).toBe("Not enough GNOT for this.");
   });
   it("returns null for unknown strings so raw text goes to Details", () => {

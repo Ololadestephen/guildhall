@@ -133,11 +133,11 @@ const GUILD_ERR_COPY: [RegExp, FriendlyError][] = [
   [/reason exceeds 500 bytes/, { title: "The reason is over 500 bytes." }],
   [/insufficient/, {
     title: "Not enough GNOT for this.",
-    hint: "Send this address some GNOT first, then try again.",
+    hint: "Top up from the Onyx faucet, then try again.",
   }],
   [/out of gas/i, {
     title: "Not enough GNOT for this.",
-    hint: "Send this address some GNOT first, then try again.",
+    hint: "Top up from the Onyx faucet, then try again.",
   }],
 ];
 

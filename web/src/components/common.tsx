@@ -87,7 +87,7 @@ export function QuestSkeleton({ label = "quests" }: { label?: string }) {
       <div className="skeleton sk-line" />
       <div className="skeleton sk-line" />
       <div className="skeleton sk-line sk-short" />
-      <p className="access-note">Reading from {CHAIN_NAME}…</p>
+      <p className="access-note">Reading from Onyx…</p>
     </div>
   );
 }

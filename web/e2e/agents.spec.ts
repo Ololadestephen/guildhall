@@ -17,7 +17,7 @@ test("/agents renders sections, nav link present, copy works", async ({ page }) 
   await page.locator("#prompt .copy-btn").click();
   await expect(page.locator(".toast", { hasText: "Copied." })).toBeVisible();
   const clip = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clip).toContain("Board: https://gno.land/r/nym-ololade001/guildhall/v2");
+  expect(clip).toContain("Board: https://onyx.testnets.gno.land");
   expect(clip).toContain("Never call Accept, Reject, Award, Disqualify, Refund or Cancel.");
 });
 

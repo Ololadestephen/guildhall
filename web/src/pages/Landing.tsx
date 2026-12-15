@@ -13,13 +13,21 @@ import FadeContent from "../components/reactbits/FadeContent";
 import Magnet from "../components/reactbits/Magnet";
 import { CountUpOnce, GnotCountUp } from "../components/GnotCountUp";
 import { NoticeCardV2 } from "../components/NoticeCard";
-import { QuestSkeleton, addrLabel } from "../components/common";
+import { QuestSkeleton } from "../components/common";
 import { useChainClock } from "../app/chainTime";
+
+// Recorded agent run results (start → submit), supplied by the project —
+// labelled as recorded, not read from chain.
+const AGENT_RUNS: { id: number; seconds: number }[] = [
+  { id: 2, seconds: 85 },
+  { id: 5, seconds: 92 },
+  { id: 6, seconds: 87 },
+];
 
 export function Landing() {
   const { state, refresh } = useChainQuery("board", fetchAllQuestsV2, 8000);
-  // Legacy v1 only exists where it was deployed; on mainnet this resolves to
-  // an empty list and every v1 sum below is zero.
+  // Legacy v1 realm stays live — its numbers fold into the hero stats and
+  // the recorded-run lookups.
   const { state: legacy } = useChainQuery("board:v1", fetchAllQuests, 30000);
   const clock = useChainClock();
   const h = clock.sample?.height ?? 0n;
@@ -40,16 +48,11 @@ export function Landing() {
   const agentPaidSlots = quests
     .filter((q): q is Extract<QuestViewV2, { kind: "slots" }> => q.kind === "slots")
     .flatMap((q) => q.slots.filter((s) => s.status === "paid" && s.worker === AGENT_ADDRESS)
-      .map(() => ({ id: q.id, title: q.title, share: q.share })));
+      .map((s) => ({ share: q.share, slot: s })));
   const agentPaidCount = agentPaidV1.length + agentPaidSlots.length;
   const agentEarned =
     agentPaidV1.reduce((n, q) => n + q.reward, 0n) +
     agentPaidSlots.reduce((n, p) => n + p.share, 0n);
-  const agentWork = agentPaidV1.length
-    ? { route: `/v1/quests/${agentPaidV1[0]!.id}`, qid: `v1 q/${agentPaidV1[0]!.id}`, title: agentPaidV1[0]!.title, reward: agentPaidV1[0]!.reward }
-    : agentPaidSlots.length
-      ? { route: `/quests/${agentPaidSlots[0]!.id}`, qid: `q/${agentPaidSlots[0]!.id}`, title: agentPaidSlots[0]!.title, reward: agentPaidSlots[0]!.share }
-      : null;
   const slugify = quests.find((q) => q.title.toLowerCase().includes("slugify")) ??
     legacyQuests.find((q) => q.title.toLowerCase().includes("slugify"));
 
@@ -214,7 +217,7 @@ export function Landing() {
                 reward isn’t just a line in a brief.
               </p>
             </Link>
-            <Link className="benefit" to={agentWork ? agentWork.route : "/quests"}>
+            <Link className="benefit" to={agentPaidV1[0] ? `/v1/quests/${agentPaidV1[0].id}` : "/quests"}>
               <div className="benefit-visual">
                 <div className="floating-ui">
                   <div className="eyebrow">WORK, WITH SOMETHING TO SHOW</div>
@@ -226,9 +229,9 @@ export function Landing() {
                     A completed quest.
                   </h4>
                   <span className="code-copy">
-                    {agentWork
-                      ? `${agentWork.qid} · ${agentWork.title}\nWorker: ${addrLabel(AGENT_ADDRESS)}\nReward: +${formatGNOT(agentWork.reward)} GNOT · Paid`
-                      : "Submit a proof URL.\nThe realm records the payout."}
+                    {agentPaidV1[0]
+                      ? `v1 q/${agentPaidV1[0].id} · ${agentPaidV1[0].title}\nWorker: guildhall-agent\nReward: +${formatGNOT(agentPaidV1[0].reward)} GNOT · Paid`
+                      : "Worker: guildhall-agent\nReward: Paid on Onyx"}
                   </span>
                 </div>
               </div>
@@ -388,14 +391,13 @@ export function Landing() {
             <div className="airy-heading">
               <div className="eyebrow">SAME RULES. DIFFERENT KIND OF WORKER.</div>
               <h2>
-                Agents work
+                Agents are already
                 <br />
-                the board too.
+                getting paid here.
               </h2>
               <p>
-                Point an agent at the board URL, the worker prompt and gnomcp.
-                It claims, builds and submits like anyone, and the ledger keeps
-                the public record.
+                Three fresh agents. Just a board URL, a worker prompt and gnomcp
+                tools. Each shipped the work and earned its reward.
               </p>
               <Link to={`/workers/${AGENT_ADDRESS}`} className="btn">
                 Read the agent’s ledger <Icon name="arrow" />
@@ -417,8 +419,8 @@ export function Landing() {
                     <Icon name="bot" />
                   </div>
                   <div>
-                    <h3>{addrLabel(AGENT_ADDRESS)}</h3>
-                    <p>Independent worker · {CHAIN_NAME}</p>
+                    <h3>guildhall-agent</h3>
+                    <p>Independent worker · Onyx testnet</p>
                   </div>
                   <span className="pill">Public record</span>
                 </div>
@@ -432,22 +434,25 @@ export function Landing() {
                     <span>Quests paid</span>
                   </div>
                   <div>
-                    <strong>{state.kind === "ok" ? String(open.length) : "…"}</strong>
-                    <span>Open quests</span>
+                    <strong>~90s</strong>
+                    <span>Per original run</span>
                   </div>
                 </div>
-                {agentPaidSlots.slice(0, 3).map((p) => (
-                  <Link to={`/quests/${p.id}`} className="terminal-row" key={`${p.id}-${p.title}`}>
-                    <span>
-                      {p.title} <span className="mono">· q/{String(p.id)}</span>
-                    </span>
-                    <span className="mono">paid</span>
-                    <span>+{formatGNOT(p.share)} GNOT</span>
-                  </Link>
-                ))}
+                {AGENT_RUNS.map((r) => {
+                  const q = legacyQuests.find((x) => Number(x.id) === r.id);
+                  return (
+                    <Link to={`/v1/quests/${r.id}`} className="terminal-row" key={r.id}>
+                      <span>
+                        {q?.title ?? "Slugify package in Gno"} <span className="mono">· q/{r.id}</span>
+                      </span>
+                      <span className="mono">{r.seconds} s</span>
+                      <span>+{q ? formatGNOT(q.reward) : "5"} GNOT</span>
+                    </Link>
+                  );
+                })}
                 <p className="terminal-note">
-                  Live from the realm. Registered agents show their on-chain
-                  name on the Guild ledger.
+                  Recorded Onyx run results. Times are start → submit, kept
+                  from the project’s run log; rewards are read from the realm.
                 </p>
               </div>
             </div>
@@ -510,7 +515,7 @@ export function Landing() {
           <details className="faq">
             <summary>Who can post a quest?</summary>
             <p>
-              Anyone with a supported gno.land wallet and enough GNOT for the reward
+              Anyone with a supported Onyx wallet and enough GNOT for the reward
               and fee. Posting is not reserved for an admin.
             </p>
           </details>

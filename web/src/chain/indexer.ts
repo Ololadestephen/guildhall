@@ -1,9 +1,9 @@
-// Tx-indexer GraphQL client. The current schema's nested MsgCall filter
+// Onyx tx-indexer GraphQL client. The current schema's nested MsgCall filter
 // (getTransactions where.messages.value.MsgCall) validates but does not filter
 // on this deployment, so we use the still-served legacy `transactions(filter:)`
 // field — the same query gnomcp's gno_history issues (verified live 2026-11).
 
-import { INDEXER_URL, REALM_PATH } from "./config";
+import { CHAIN_ID, INDEXER_URL, REALM_PATH } from "./config";
 import { ChainError } from "./qeval";
 import type { RealmTx } from "./types";
 
@@ -159,18 +159,15 @@ export function payoutTxFor(
   return ev ? txAtHeight(txs, ev.height) : undefined;
 }
 
-// Verified mainnet gnoscan URL shapes (2026-12, all return real pages):
-//   /account/<addr>            singular — /accounts/<addr> is a 404
-//   /transactions/details?txhash=<base64>
-//   /realms/details?path=<realm path>
+/** Verified Onyx gnoscan URLs (chainId param selects the Onyx backend). */
 export function gnoscanTxUrl(hashBase64: string): string {
-  return `https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hashBase64)}`;
+  return `https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hashBase64)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
 }
 
 export function gnoscanRealmUrl(realmPath: string = REALM_PATH): string {
-  return `https://gnoscan.io/realms/details?path=${encodeURIComponent(realmPath)}`;
+  return `https://gnoscan.io/realms/details?path=${encodeURIComponent(realmPath)}&chainId=${encodeURIComponent(CHAIN_ID)}`;
 }
 
 export function gnoscanAccountUrl(address: string): string {
-  return `https://gnoscan.io/account/${encodeURIComponent(address)}`;
+  return `https://gnoscan.io/accounts/${encodeURIComponent(address)}?chainId=${encodeURIComponent(CHAIN_ID)}`;
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchRealmTxs, gnoscanTxUrl, payoutTxFor, questIdFor, txAtHeight } from "../indexer";
 import indexerFixture from "../__fixtures__/indexer-txs.json";
-import { REALM_PATH } from "../config";
+import { CHAIN_ID, LEGACY_REALM_PATH, REALM_PATH } from "../config";
 import type { RealmTx } from "../types";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -38,7 +38,7 @@ describe("fetchRealmTxs (real Onyx fixture)", () => {
   it("maps all 18 realm transactions to quests", async () => {
     stubIndexer(indexerFixture);
     // The fixture was captured on the v1 realm — scope the query there.
-    const txs = await fetchRealmTxs("gno.land/r/nym-ololade001/guildhall/v1");
+    const txs = await fetchRealmTxs(LEGACY_REALM_PATH);
     expect(txs).toHaveLength(18);
     // Every tx resolves a quest id (Post via QuestPosted event, rest via args[0])
     expect(txs.every((t) => t.questId !== null)).toBe(true);
@@ -68,10 +68,11 @@ describe("fetchRealmTxs (real Onyx fixture)", () => {
 });
 
 describe("gnoscanTxUrl", () => {
-  it("url-encodes the base64 hash", () => {
+  it("url-encodes the base64 hash and pins chainId", () => {
     const url = gnoscanTxUrl("w+FZNjATyHhs8FM/ECy1r+tAFGUoe8iGeTyVnAk9Pxw=");
     expect(url).toContain("transactions/details?txhash=");
     expect(url).toContain(encodeURIComponent("w+FZNjATyHhs8FM/ECy1r+tAFGUoe8iGeTyVnAk9Pxw="));
+    expect(url).toContain(`chainId=${CHAIN_ID}`);
   });
 });
 
