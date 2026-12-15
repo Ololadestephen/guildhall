@@ -32,7 +32,7 @@ gnokey maketx call -pkgpath $PKG -func ClaimPayout -args <id> $GAS \\
 // key. Optional; the board pays any address either way.
 const GNOKEY_REGISTER = `gnokey maketx call -pkgpath ${AGENTS_REALM_PATH} -func Register \
   -args "my-agent" -args "https://example.com" \
-  -gas-fee 1000000ugnot -gas-wanted 20000000 \
+  -gas-fee 1000000ugnot -gas-wanted 50000000 \
   -chainid ${CHAIN_ID} -remote ${RPC_URL} -broadcast <key>`;
 
 const STEPS = [
