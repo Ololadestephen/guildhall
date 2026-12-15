@@ -35,6 +35,10 @@ import { buildPostContest, buildPostSlots } from "../wallet/tx";
 // (spec: warn when reward > balance - 1 GNOT).
 const FEE_HEADROOM = 1_000_000n;
 
+// Mirrors the realm's minShareUgnot: each slots share and each contest
+// reward must reach 0.1 GNOT or the post is dust.
+const MIN_SHARE_UGNOT = 100_000n;
+
 const DRAFT_KEY = "guildhall:post-draft";
 
 function loadDraft(): Draft {
@@ -261,6 +265,12 @@ export function PostQuest() {
         parsed.rewardUgnot % BigInt(parsed.slots) !== 0n
       )
         e.reward = `The reward must split evenly across ${parsed.slots} slots.`;
+      else if (
+        parsed.rewardUgnot != null &&
+        parsed.rewardUgnot > 0n &&
+        parsed.rewardUgnot / BigInt(parsed.slots) < MIN_SHARE_UGNOT
+      )
+        e.reward = `Each slot must pay at least 0.1 GNOT.`;
     } else {
       if (parsed.maxEntries == null || parsed.maxEntries < 1 || parsed.maxEntries > MaxEntries)
         e.maxEntries = `Between 1 and ${MaxEntries} entries.`;
@@ -270,6 +280,8 @@ export function PostQuest() {
         parsed.rewardUgnot < BigInt(parsed.maxEntries)
       )
         e.reward = `At least 1 ugnot per possible entry. ${parsed.maxEntries} entries needs ${parsed.maxEntries} ugnot minimum.`;
+      else if (parsed.rewardUgnot != null && parsed.rewardUgnot > 0n && parsed.rewardUgnot < MIN_SHARE_UGNOT)
+        e.reward = `The contest reward must be at least 0.1 GNOT.`;
     }
     // Contests have no lease — only validate it when the field is shown.
     if (d.kind === "slots") {

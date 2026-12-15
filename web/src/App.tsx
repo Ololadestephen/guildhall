@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect } from "react";
-import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { ChainTimeProvider } from "./app/chainTime";
 import { ToastProvider } from "./app/toast";
 import { WalletProvider } from "./app/wallet";
 import { Shell } from "./app/Shell";
+import { LEGACY_REALM_PATH } from "./chain/config";
 import { Landing } from "./pages/Landing";
 
 // Route-level code splitting: the landing page stays in the entry chunk;
@@ -60,7 +61,10 @@ export default function App() {
                   <Route path="/" element={<Landing />} />
                   <Route path="/quests" element={<Board />} />
                   <Route path="/quests/:id" element={<QuestDetail />} />
-                  <Route path="/v1/quests/:id" element={<LegacyQuestDetail />} />
+                  <Route
+                    path="/v1/quests/:id"
+                    element={LEGACY_REALM_PATH ? <LegacyQuestDetail /> : <Navigate to="/quests" replace />}
+                  />
                   <Route path="/post" element={<PostQuest />} />
                   <Route path="/workers" element={<Workers />} />
                   <Route path="/workers/:address" element={<WorkerLedger />} />

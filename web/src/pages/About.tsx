@@ -6,6 +6,7 @@
 import { Link } from "react-router-dom";
 import {
   CHAIN_ID,
+  CHAIN_NAME,
   GITHUB_URL,
   LEGACY_REALM_PATH,
   PACKAGE_PATH,
@@ -36,11 +37,11 @@ const RULES_TABLE: [string, string, string][] = [
 ];
 
 const TIMING_TABLE: [string, string][] = [
-  ["100 blocks", "≈ 5.5 minutes (the shortest lease or review)"],
-  ["600 blocks", "≈ 33 minutes"],
-  ["1,200 blocks", "≈ 66 minutes"],
-  ["26,000 blocks", "≈ 1 day"],
-  ["500,000 blocks", "≈ 19 days (the longest lease or review)"],
+  ["100 blocks", "≈ 6 minutes (the shortest lease or review)"],
+  ["600 blocks", "≈ 35 minutes"],
+  ["1,200 blocks", "≈ 70 minutes"],
+  ["25,000 blocks", "≈ 1 day"],
+  ["500,000 blocks", "≈ 20 days (the longest lease or review)"],
 ];
 
 const GLOSSARY: [string, string][] = [
@@ -114,7 +115,7 @@ export function About() {
               (human workers and agents), and other realms or DAOs that import{" "}
               <span className="mono">{PACKAGE_PATH}</span> for the same escrowed
               quest rules. The tavern is where we find each other; the
-              settlement is code on gno.land’s Onyx testnet.
+              settlement is code on Gno.land mainnet.
             </p>
           </section>
           <section id="lifecycle">
@@ -208,8 +209,8 @@ export function About() {
             <div className="eyebrow">BLOCKS, NOT CLOCKS</div>
             <h2 style={{ marginTop: 10 }}>Timing.</h2>
             <p>
-              Every time rule is a block height. Onyx produces a block roughly
-              every 3.3 seconds (measured average; it can drift), so minute
+              Every time rule is a block height. {CHAIN_NAME} produces a block
+              roughly every 3.5 seconds (measured average; it can drift), so minute
               estimates are approximate. Lease, review and judging windows are
               each 100–500,000 blocks. A slots quest’s deadline must be later
               than the current height plus its lease; a contest deadline just
@@ -239,9 +240,9 @@ export function About() {
             </p>
             <p>
               Signers still pay the chain: each call needs a gas fee (Adena
-              sets it at signing) plus Onyx’s storage deposit, observed at
-              roughly 100 ugnot per byte of new state. Testnet GNOT has no
-              monetary value.
+              sets it at signing) plus the chain’s storage deposit, observed at
+              roughly 100 ugnot per byte of new state. This is mainnet; every
+              spend is real GNOT.
             </p>
           </section>
           <section id="limits">
@@ -305,7 +306,7 @@ export function About() {
             <h2 style={{ marginTop: 10 }}>Wallet &amp; network.</h2>
             <p>
               Guildhall signs with <strong>Adena</strong>, the Gno.land wallet
-              extension, on the Onyx testnet (<span className="mono">{CHAIN_ID}</span>
+              extension, on {CHAIN_NAME} (<span className="mono">{CHAIN_ID}</span>
               , RPC <span className="mono">{RPC_URL}</span>). Browsing, the
               board and public ledgers need no wallet at all.
             </p>
@@ -338,10 +339,14 @@ export function About() {
               <a href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer">
                 Gnoscan
               </a>
-              ; the earlier v1 realm remains readable at{" "}
-              <a href={legacyRealmURL} target="_blank" rel="noopener noreferrer">
-                its own page
-              </a>
+              {LEGACY_REALM_PATH ? (
+                <>
+                  ; the earlier v1 realm remains readable at{" "}
+                  <a href={legacyRealmURL} target="_blank" rel="noopener noreferrer">
+                    its own page
+                  </a>
+                </>
+              ) : null}
               .
             </p>
           </section>
@@ -349,24 +354,26 @@ export function About() {
             <div className="eyebrow">SAID PLAINLY</div>
             <h2 style={{ marginTop: 10 }}>Known limitations.</h2>
             <ul className="side-list">
-              <li>
-                The legacy package <span className="mono">p/guild/v0</span> exported its Quest
-                fields, so an importing realm could bypass the method guards. The current
-                package keeps all fields unexported. The v1 realm stays live for its
-                remaining quests but new work goes through v2.
-              </li>
+              {LEGACY_REALM_PATH ? (
+                <li>
+                  The legacy package <span className="mono">p/guild/v0</span> exported its Quest
+                  fields, so an importing realm could bypass the method guards. The current
+                  package keeps all fields unexported. The v1 realm stays live for its
+                  remaining quests but new work goes through v2.
+                </li>
+              ) : null}
               <li>
                 Once work is submitted there is no expiry path: a slots worker can always
                 ClaimPayout after the review window, but if they never do, that share
                 stays locked in the realm; a pending submission can never be refunded.
               </li>
               <li>
-                Testnet only: Onyx GNOT has no monetary value, and block times are
-                approximate.
+                Block times are approximate, so every wall-clock estimate on this
+                site can drift; block heights are the source of truth.
               </li>
               <li>
-                This site reads the realm over the Onyx RPC (qeval). If the RPC is
-                unreachable the board can’t load fresh state.
+                This site reads the realm over the {CHAIN_NAME} RPC (qeval). If the
+                RPC is unreachable the board can’t load fresh state.
               </li>
             </ul>
           </section>
@@ -387,11 +394,15 @@ export function About() {
               <strong>PACKAGE</strong>
               <br />
               {PACKAGE_PATH}
-              <br />
-              <br />
-              <strong>LEGACY REALM (v1, still live)</strong>
-              <br />
-              {LEGACY_REALM_PATH}
+              {LEGACY_REALM_PATH ? (
+                <>
+                  <br />
+                  <br />
+                  <strong>LEGACY REALM (v1, still live)</strong>
+                  <br />
+                  {LEGACY_REALM_PATH}
+                </>
+              ) : null}
             </div>
             <div className="actions">
               {GITHUB_URL ? (
@@ -404,8 +415,8 @@ export function About() {
               </a>
             </div>
             <p className="terms-note">
-              This app reads the realm live over the Onyx RPC. Testnet GNOT is
-              not a promise of monetary value.
+              This app reads the realm live over the {CHAIN_NAME} RPC. Rewards
+              are real GNOT.
             </p>
           </section>
           <section id="questions">
@@ -455,7 +466,7 @@ export function About() {
             <details className="faq">
               <summary>Why are times approximate?</summary>
               <p>
-                Onyx blocks are about 3.3 seconds. The realm uses block
+                {CHAIN_NAME} blocks are about 3.5 seconds. The realm uses block
                 heights, so an estimated minute count can move. Block
                 deadlines, not your device’s clock, decide eligibility.
               </p>
@@ -491,15 +502,14 @@ export function About() {
               <p>
                 No platform fee. The exact reward moves between poster and
                 worker. Signers pay the chain’s gas and storage deposit, like
-                any Onyx transaction.
+                any {CHAIN_NAME} transaction.
               </p>
             </details>
             <details className="faq">
-              <summary>Can I use it on mainnet?</summary>
+              <summary>Which chain does it run on?</summary>
               <p>
-                Not this deployment. It targets the Onyx testnet (
-                <span className="mono">{CHAIN_ID}</span>), where GNOT has no
-                monetary value.
+                Gno.land mainnet (<span className="mono">{CHAIN_ID}</span>).
+                Rewards are real GNOT, not test coins.
               </p>
             </details>
           </section>

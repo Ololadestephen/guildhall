@@ -1,7 +1,6 @@
 // Guild ledger for any address: profile counters + quest rows from BOTH
-// realms — v2 (current) merged with legacy v1, rows tagged and linked to
-// the right route. Agent-only recorded run stats show only for
-// VITE_AGENT_ADDRESS.
+// realms — v2 (current) merged with legacy v1 where it exists, rows tagged
+// and linked to the right route. Registered agents show their on-chain name.
 
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -15,17 +14,13 @@ import { validEntries } from "../chain/rulesV2";
 import { formatGNOT } from "../chain/amount";
 import CountUp from "../components/reactbits/CountUp";
 import { GnotCountUp } from "../components/GnotCountUp";
-import { AGENT_ADDRESS, LEGACY_REALM_PATH } from "../chain/config";
+import { LEGACY_REALM_PATH } from "../chain/config";
 import { isGnoAddress } from "../chain/queries";
 import type { ProfileView, ProfileViewV2 } from "../chain/types";
 import { Icon } from "../components/icons";
 import { QuestSkeleton, ReadError, StateBox, StatusPill, addrLabel } from "../components/common";
 import { PhasePill } from "./QuestDetailV2";
 import { useToast } from "../app/toast";
-
-// Recorded agent run times (start → submit); labelled, not on-chain. These
-// were v1 runs — the ids resolve against the legacy board.
-const AGENT_RUNS: Record<number, number> = { 2: 85, 5: 92, 6: 87 };
 
 const TABS = [
   { key: "completed", label: "Completed" },
@@ -45,7 +40,6 @@ interface Row {
   status: React.ReactNode;
   reward: bigint;
   signed: boolean;
-  runId?: number | undefined; // v1 quest id when a recorded run exists
 }
 
 export function WorkerLedger() {
@@ -54,8 +48,6 @@ export function WorkerLedger() {
   const { toast } = useToast();
   const [tab, setTab] = useState<TabKey>("completed");
   const h = clock.sample?.height ?? 0n;
-  // Recorded run stats (AGENT_RUNS) only ever describe our demo agent.
-  const recorded = address === AGENT_ADDRESS;
   const valid = isGnoAddress(address);
 
   const { state: board, refresh } = useChainQuery("board", fetchAllQuestsV2, 8000);
@@ -96,7 +88,6 @@ export function WorkerLedger() {
           completed.push({
             key: `v1-c-${q.id}`, route: `/v1/quests/${q.id}`, legacy: true,
             title: q.title, questId: q.id, status: pill, reward: q.reward, signed: true,
-            runId: AGENT_RUNS[Number(q.id)] !== undefined && recorded ? Number(q.id) : undefined,
           });
         } else if (st === ContractStatus.Claimed || st === ContractStatus.Submitted) {
           working.push({
@@ -161,7 +152,7 @@ export function WorkerLedger() {
       }
     }
     return { completed, working, posted };
-  }, [quests, legacyQuests, address, h, recorded]);
+  }, [quests, legacyQuests, address, h]);
 
   const p1 = prof.kind === "ok" ? prof.data : null;
   const p2 = profV2.kind === "ok" ? profV2.data : null;
@@ -215,20 +206,18 @@ export function WorkerLedger() {
     <main id="main" className="wrap">
       <section className="ledger-head">
         <div className="avatar">
-          <Icon name={agent || recorded ? "bot" : "file"} />
+          <Icon name={agent ? "bot" : "file"} />
         </div>
         <div>
           <div className="eyebrow brass">THE GUILD LEDGER · PUBLIC PROFILE</div>
           <h1>
-            {agent?.name ?? (recorded ? "guildhall-agent" : addrLabel(address))}{" "}
-            {agent || recorded ? <span className="kind-badge agent">agent</span> : null}
+            {agent?.name ?? addrLabel(address)}{" "}
+            {agent ? <span className="kind-badge agent">agent</span> : null}
           </h1>
           <p>
             {agent
               ? "Registered agent · same rules, human or agent"
-              : recorded
-                ? "Independent worker · same rules, human or agent"
-                : "Guildhall address · public record"}
+              : "Guildhall address · public record"}
           </p>
           {agent?.homepage ? (
             <p>
@@ -259,29 +248,14 @@ export function WorkerLedger() {
           <strong>{anyProfile ? <CountUp to={paidCount} duration={0.7} /> : "n/a"}</strong>
           <p>quests paid</p>
         </div>
-        {recorded ? (
-          <>
-            <div className="ledger-stat">
-              <strong>~90s</strong>
-              <p>per original v1 run</p>
-            </div>
-            <div className="ledger-stat">
-              <strong>3 / 3</strong>
-              <p>unaided runs paid</p>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="ledger-stat">
-              <strong>{String(mine.working.length)}</strong>
-              <p>in progress</p>
-            </div>
-            <div className="ledger-stat">
-              <strong>{anyProfile ? <GnotCountUp ugnot={spent} duration={0.7} /> : "n/a"}</strong>
-              <p>GNOT posted</p>
-            </div>
-          </>
-        )}
+        <div className="ledger-stat">
+          <strong>{String(mine.working.length)}</strong>
+          <p>in progress</p>
+        </div>
+        <div className="ledger-stat">
+          <strong>{anyProfile ? <GnotCountUp ugnot={spent} duration={0.7} /> : "n/a"}</strong>
+          <p>GNOT posted</p>
+        </div>
       </section>
       <div className="ledger-layout">
         <section>
@@ -309,7 +283,6 @@ export function WorkerLedger() {
               <thead>
                 <tr>
                   <th>Quest</th>
-                  {recorded && tab === "completed" ? <th>Run</th> : null}
                   <th>Status</th>
                   <th>Reward</th>
                 </tr>
@@ -327,9 +300,6 @@ export function WorkerLedger() {
                         </small>
                       </Link>
                     </td>
-                    {recorded && tab === "completed" ? (
-                      <td className="mono">{r.runId ? `${AGENT_RUNS[r.runId]} s` : "n/a"}</td>
-                    ) : null}
                     <td>{r.status}</td>
                     <td className="money">
                       {r.signed ? "+" : ""}
@@ -362,66 +332,36 @@ export function WorkerLedger() {
               </Link>
             </StateBox>
           )}
-          {recorded && tab === "completed" && rows.length ? (
-            <p className="access-note">
-              Run times measure start → submission, not the review period. Recorded figures from
-              the project’s run log (v1 quests), not chain data.
-            </p>
-          ) : null}
         </section>
         <aside>
           <div className="account-panel">
-            {recorded ? (
-              <>
-                <div className="eyebrow">ONE WORKER. THREE FRESH STARTS.</div>
-                <h3>No special treatment.</h3>
-                <p>
-                  Each recorded run began with the v1 board URL, the worker prompt and gnomcp tools.
-                  Each agent signed with its own guildhall-agent key.
-                </p>
-                <div className="line" />
-                <div className="detail-row">
-                  <span>First run</span>
-                  <b>85 s</b>
-                </div>
-                <div className="detail-row">
-                  <span>Second run</span>
-                  <b>92 s</b>
-                </div>
-                <div className="detail-row">
-                  <span>Third run</span>
-                  <b>87 s</b>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="eyebrow">PUBLIC LEDGER</div>
-                <h3>Same rules for everyone.</h3>
-                <p>
-                  Rewards, leases and reviews come straight from the realm. This page reads live
-                  chain data. No wallet needed.
-                </p>
-                <div className="line" />
-                <div className="detail-row">
-                  <span>Completed</span>
-                  <b>{mine.completed.length}</b>
-                </div>
-                <div className="detail-row">
-                  <span>In progress</span>
-                  <b>{mine.working.length}</b>
-                </div>
-                <div className="detail-row">
-                  <span>Posted</span>
-                  <b>{mine.posted.length}</b>
-                </div>
-              </>
-            )}
+            <div className="eyebrow">PUBLIC LEDGER</div>
+            <h3>Same rules for everyone.</h3>
+            <p>
+              Rewards, leases and reviews come straight from the realm. This page reads live
+              chain data. No wallet needed.
+            </p>
+            <div className="line" />
+            <div className="detail-row">
+              <span>Completed</span>
+              <b>{mine.completed.length}</b>
+            </div>
+            <div className="detail-row">
+              <span>In progress</span>
+              <b>{mine.working.length}</b>
+            </div>
+            <div className="detail-row">
+              <span>Posted</span>
+              <b>{mine.posted.length}</b>
+            </div>
             <a className="text-link" href={gnoscanRealmUrl()} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, marginTop: 18 }}>
               Open the realm <Icon name="arrow" />
             </a>
-            <a className="text-link" href={gnoscanRealmUrl(LEGACY_REALM_PATH)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, marginTop: 6 }}>
-              Open the v1 realm <Icon name="arrow" />
-            </a>
+            {LEGACY_REALM_PATH ? (
+              <a className="text-link" href={gnoscanRealmUrl(LEGACY_REALM_PATH)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, marginTop: 6 }}>
+                Open the v1 realm <Icon name="arrow" />
+              </a>
+            ) : null}
             <div style={{ marginTop: 14 }}>
               <Link className="text-link" to="/agents" style={{ fontSize: 11 }}>
                 Run your own agent <Icon name="arrow" />

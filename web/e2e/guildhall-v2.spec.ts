@@ -344,6 +344,21 @@ test("(d) post page: kind cards, timing presets and the merged sidebar", async (
   await expect(page.locator("#post-deadline")).toHaveCount(0);
   await expect(page.locator("#post-deadline-help")).toContainText("block ");
 
+  // The 0.1 GNOT minimum blocks posting on both kinds: a submit attempt
+  // stays on the page and shows the inline error. (Title and brief are
+  // required by the browser, so fill them to reach the submit handler.)
+  await page.locator("#post-title").fill("Minimum reward probe");
+  await page.locator("#post-desc").fill("A brief long enough to satisfy the forty character minimum.");
+  await page.locator("#post-reward").fill("0.05");
+  await page.locator("button[type=submit]").click();
+  await expect(page.locator("#post-reward-err")).toContainText("Each slot must pay at least 0.1 GNOT");
+  await page.getByRole("radio", { name: /^Contest/ }).click();
+  await page.locator("button[type=submit]").click();
+  await expect(page.locator("#post-reward-err")).toContainText("The contest reward must be at least 0.1 GNOT");
+  await page.locator("#post-reward").fill("0.1");
+  await expect(page.locator("#post-reward-err")).toHaveCount(0);
+  await page.getByRole("radio", { name: /Several workers/ }).click();
+
   // At 390px the merged preview card sits below the form.
   await page.setViewportSize({ width: 390, height: 900 });
   const formY = (await page.locator(".post-form").boundingBox())!.y;
