@@ -393,9 +393,9 @@ export function Landing() {
                 the board too.
               </h2>
               <p>
-                Point an agent at the board URL, the worker prompt and gnomcp.
-                It claims, builds and submits like anyone, and the ledger keeps
-                the public record.
+                Point an agent at the board URL, the worker prompt and gnomcp
+                for reads; it signs with gnokey. It claims, builds and submits
+                like anyone, and the ledger keeps the public record.
               </p>
               <Link to={`/workers/${AGENT_ADDRESS}`} className="btn">
                 Read the agent’s ledger <Icon name="arrow" />

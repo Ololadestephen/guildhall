@@ -24,3 +24,5 @@ export const GITHUB_URL: string = env.VITE_GITHUB_URL ?? "https://github.com/Olo
 
 export const realmURL = `${GNOWEB_URL}/${REALM_PATH.replace(/^gno\.land\//, "")}`;
 export const legacyRealmURL = `${GNOWEB_URL}/${LEGACY_REALM_PATH.replace(/^gno\.land\//, "")}`;
+
+export const IS_MAINNET = CHAIN_ID === "gnoland-1";

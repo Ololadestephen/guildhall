@@ -47,8 +47,8 @@ import {
   relativeBlocks,
   type ChainTime,
 } from "../chain/height";
-import { CHAIN_NAME } from "../chain/config";
-import { gnoCallSnippet, questAgentPrompt } from "../chain/agentPrompt";
+import { CHAIN_NAME, IS_MAINNET } from "../chain/config";
+import { gnoCallSnippet, gnokeySnippet, questAgentPrompt } from "../chain/agentPrompt";
 import { formatGNOT } from "../chain/amount";
 import type {
   ContestQuestViewV2,
@@ -226,6 +226,8 @@ function SideDate({
   );
 }
 
+const signSnippet = IS_MAINNET ? gnokeySnippet : gnoCallSnippet;
+
 function AgentCard({ quest }: { quest: QuestViewV2 }) {
   const workable = quest.phase === "open";
   return (
@@ -237,9 +239,9 @@ function AgentCard({ quest }: { quest: QuestViewV2 }) {
           <CodeBlock code={questAgentPrompt(quest.id)} label="Copy prompt" wrap />
           <div className="agent-calls mono">
             {quest.kind === "slots" ? (
-              <code>{gnoCallSnippet("Claim", [String(quest.id)])}</code>
+              <code>{signSnippet("Claim", [String(quest.id)])}</code>
             ) : null}
-            <code>{gnoCallSnippet("Submit", [String(quest.id), "<proof url>", "<note>"])}</code>
+            <code>{signSnippet("Submit", [String(quest.id), "<proof url>", "<note>"])}</code>
           </div>
         </>
       ) : (
