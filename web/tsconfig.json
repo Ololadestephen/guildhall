@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "vitest/globals"]
   },
-  "include": ["src", "middleware.ts"]
+  "include": ["src"]
 }
