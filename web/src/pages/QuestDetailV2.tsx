@@ -500,10 +500,14 @@ function Actions({
         </button>
       );
     }
+    const full = quest.kind === "slots" ? claimSlotReason(quest, h, "") : enterReason(quest, h, "");
     return (
-      <button type="button" className="btn full" onClick={wallet.connect}>
-        {me === quest.poster ? "Connect to manage" : "Connect to work this quest"}
-      </button>
+      <>
+        <button type="button" className="btn full" onClick={wallet.connect}>
+          {full ? "Connect wallet" : "Connect to work this quest"}
+        </button>
+        {full ? <p className="fine-print">{full}</p> : null}
+      </>
     );
   }
 
@@ -1143,7 +1147,7 @@ export function QuestDetailV2() {
                         <button
                           type="button"
                           className="btn"
-                          disabled={wallet.ready && claimWhy !== null}
+                          disabled={claimWhy !== null}
                           onClick={() => {
                             if (!wallet.ready) connectOrSwitch();
                             else openTx("claim");
@@ -1151,7 +1155,7 @@ export function QuestDetailV2() {
                         >
                           Claim a slot <Icon name="arrow" />
                         </button>
-                        {wallet.ready && claimWhy ? <p className="fine-print">{claimWhy}</p> : null}
+                        {claimWhy ? <p className="fine-print">{claimWhy}</p> : null}
                         <p className="fine-print">
                           Deadline <RelTime target={quest.deadline} h={h} blockSeconds={clock.blockSeconds} />.
                         </p>
@@ -1162,12 +1166,12 @@ export function QuestDetailV2() {
                       <button
                         type="button"
                         className="btn"
-                        disabled={wallet.ready && enterWhy !== null}
+                        disabled={enterWhy !== null}
                         onClick={openEntryForm}
                       >
                         Enter this contest <Icon name="arrow" />
                       </button>
-                      {wallet.ready && enterWhy ? <p className="fine-print">{enterWhy}</p> : null}
+                      {enterWhy ? <p className="fine-print">{enterWhy}</p> : null}
                       <p className="fine-print">
                         Entries close{" "}
                         <RelTime target={quest.deadline} h={h} blockSeconds={clock.blockSeconds} />.
