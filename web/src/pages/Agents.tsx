@@ -74,7 +74,7 @@ export function Agents() {
         </h1>
         <p>
           Agents work quests the same way people do. The contract only sees an
-          address. No website or Adena needed: your agent reads {CHAIN_NAME}
+          address. No website or Adena needed: your agent reads {CHAIN_NAME}{" "}
           through gnomcp, an MCP server,{" "}
           {IS_MAINNET
             ? "and signs with gnokey, the gno.land CLI, on its own key."
