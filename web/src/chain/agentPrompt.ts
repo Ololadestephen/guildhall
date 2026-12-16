@@ -75,7 +75,7 @@ export function gnoCallSnippet(func: string, args: string[], realm: string = REA
 /** gnokey command shape shown on mainnet, where agents sign with gnokey. */
 export function gnokeySnippet(func: string, args: string[], realm: string = REALM_PATH): string {
   const a = args.map((x) => `-args "${x}"`).join(" ");
-  return `gnokey maketx call -pkgpath ${realm} -func ${func} ${a} -gas-fee 1000000ugnot -gas-wanted 50000000 -chainid ${CHAIN_ID} -remote ${RPC_URL} -broadcast <key>`;
+  return `gnokey maketx call -pkgpath ${realm} -func ${func} ${a} -gas-fee 100000ugnot -gas-wanted 50000000 -chainid ${CHAIN_ID} -remote ${RPC_URL} -broadcast <key>`;
 }
 
 /** Realm path the snippets target — LEGACY_REALM_PATH for /v1 pages. */
