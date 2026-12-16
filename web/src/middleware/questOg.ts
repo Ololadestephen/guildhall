@@ -116,6 +116,27 @@ export function metaTagsHtml(m: OgMeta): string {
 }
 
 /**
+ * Standalone og-card page served to unfurl bots by api/quest-og.ts: the
+ * meta block plus a zero-delay refresh (and a link) into the real SPA page,
+ * so a human who somehow lands here still ends up on the quest.
+ */
+export function questPageHtml(m: OgMeta, refreshPath: string): string {
+  const to = escapeHtml(refreshPath);
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content="0;url=${to}" />
+${metaTagsHtml(m)}
+  </head>
+  <body>
+    <p><a href="${to}">Open this quest on Guildhall</a></p>
+  </body>
+</html>
+`;
+}
+
+/**
  * Swap index.html's generic title/description/og/twitter tags for `block`.
  * Returns `html` untouched when it has no </head> to inject into.
  */

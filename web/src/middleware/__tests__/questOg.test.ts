@@ -6,6 +6,7 @@ import {
   injectOg,
   metaTagsHtml,
   parseQuestJson,
+  questPageHtml,
 } from "../questOg";
 
 const INDEX = `<!doctype html>
@@ -121,5 +122,25 @@ describe("injectOg", () => {
     expect(injectOg("<html><body>x</body></html>", "BLOCK")).toBe(
       "<html><body>x</body></html>",
     );
+  });
+});
+
+describe("questPageHtml", () => {
+  it("emits a standalone page with the meta block and a refresh into the SPA", () => {
+    const out = questPageHtml(
+      {
+        title: "A <b>quest</b> · Guildhall",
+        description: "Slots quest · 1 × 1 GNOT",
+        url: "https://guildhall.heclab.xyz/quests/9",
+        image: "https://guildhall.heclab.xyz/og.png",
+      },
+      "/quests/9",
+    );
+    expect(out).toContain('<meta http-equiv="refresh" content="0;url=/quests/9" />');
+    expect(out).toContain('<title>A &lt;b&gt;quest&lt;/b&gt; · Guildhall</title>');
+    expect(out).toContain('<meta property="og:title"');
+    expect(out).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(out).toContain('<a href="/quests/9">');
+    expect(out).not.toContain("<b>quest</b>");
   });
 });
