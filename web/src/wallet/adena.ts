@@ -124,7 +124,11 @@ export function adenaProvider(): WalletProvider {
   const adena = window.adena!;
   return {
     async establish(appName) {
-      await call(adena.AddEstablish(appName), "Connect");
+      try {
+        await call(adena.AddEstablish(appName), "Connect");
+      } catch (e) {
+        if (!(e instanceof WalletError && e.type === "ALREADY_CONNECTED")) throw e;
+      }
     },
     async getAccount() {
       const d = await call(adena.GetAccount(), "GetAccount");
