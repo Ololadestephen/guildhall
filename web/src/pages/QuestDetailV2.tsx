@@ -457,6 +457,24 @@ function ProofForm({
 
 // ── viewer actions ───────────────────────────────────────────────────
 
+function GasNote() {
+  return IS_MAINNET ? (
+    <p className="fine-print">
+      <strong>Need gas?</strong> Every action is a small on-chain transaction. Claiming or
+      submitting costs about 0.1–0.3 GNOT (network fee plus a small storage deposit). Mainnet has no
+      faucet, so start with a little GNOT from another wallet.
+    </p>
+  ) : (
+    <p className="fine-print">
+      <strong>Need gas?</strong> Testnet GNOT is free from the{" "}
+      <a href="https://faucet.gno.land" target="_blank" rel="noopener noreferrer">
+        faucet
+      </a>
+      .
+    </p>
+  );
+}
+
 function Actions({
   quest,
   h,
@@ -507,6 +525,7 @@ function Actions({
           {full ? "Connect wallet" : "Connect to work this quest"}
         </button>
         {full ? <p className="fine-print">{full}</p> : null}
+        <GasNote />
       </>
     );
   }
@@ -1188,6 +1207,7 @@ export function QuestDetailV2() {
                       ) : null}
                     </>
                   ) : null}
+                  <GasNote />
                 </div>
               ) : null}
               <PayoutExplainer

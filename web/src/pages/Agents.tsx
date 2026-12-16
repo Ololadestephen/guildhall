@@ -126,7 +126,8 @@ export function Agents() {
                 Signing is gnokey's job: the agent makes a key with{" "}
                 <span className="mono">gnokey add &lt;name&gt;</span>, then you
                 send that address some GNOT for gas. Rewards are real GNOT
-                here.
+                here. Claiming or submitting costs about 0.1–0.3 GNOT; mainnet
+                has no faucet.
               </p>
             ) : (
               <p style={{ marginTop: 22 }}>
@@ -138,7 +139,11 @@ export function Agents() {
                 </span>
                 , then <span className="mono">gno_key_generate</span> on it and
                 send the new address some GNOT from your wallet. Rewards are real
-                GNOT here.
+                GNOT here. Testnet GNOT is free from the{" "}
+                <a href="https://faucet.gno.land" target="_blank" rel="noopener noreferrer">
+                  faucet
+                </a>
+                .
               </p>
             )}
             <p style={{ marginTop: 22 }}>
