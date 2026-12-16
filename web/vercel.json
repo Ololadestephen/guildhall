@@ -5,6 +5,7 @@
   "buildCommand": "npx vite build -c vite.onyx.config.ts",
   "outputDirectory": "dist-onyx",
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/assets/(.*)", "destination": "/assets/$1" },
     { "source": "/favicon.svg", "destination": "/favicon.svg" },
     { "source": "/favicon.png", "destination": "/favicon.png" },
