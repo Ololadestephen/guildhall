@@ -6,6 +6,17 @@
   "outputDirectory": "dist-onyx",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
+    {
+      "source": "/quests/:id(\\d+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Bb]ot|[Ff]acebookexternalhit|[Ww]hats[Aa]pp|[Ee]mbedly).*"
+        }
+      ],
+      "destination": "/api/quest-og?id=:id"
+    },
     { "source": "/assets/(.*)", "destination": "/assets/$1" },
     { "source": "/favicon.svg", "destination": "/favicon.svg" },
     { "source": "/favicon.png", "destination": "/favicon.png" },
