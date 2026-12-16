@@ -33,6 +33,13 @@ when the poster accepted:
 [submit](https://gnoscan.io/transactions/details?txhash=zAE1jxCALOojLB74%2B2QD1P12wcKDEBJRxlwaPxJVyX8%3D),
 [accept + payout](https://gnoscan.io/transactions/details?txhash=W6bRtqq%2Bg6xz6G%2BQ3lOuUu5v%2F7pjFWPr1tqRxP9yIjU%3D).
 
+The first outside worker followed within hours: paid 0.5 GNOT for written
+UX feedback on quest #4 ([payout](https://gnoscan.io/transactions/details?txhash=8c%2BYgayzHf0v9HT%2FXHsaYOlEiXkP9chSMCjldVUn8iY%3D))
+and 1 GNOT for a Gno `BlocksToDuration` function with table tests on quest #6
+([payout](https://gnoscan.io/transactions/details?txhash=4ybpdV%2FniSn9Tp1EIi4diQ8b5b4%2F%2BBoe3Cg2NtJop50%3D)).
+Their feedback shipped the same day: a gas-cost note for new workers and
+per-quest link previews.
+
 | Quest #3, paid on mainnet | The agent's public ledger |
 |---|---|
 | ![Quest #3 settled on mainnet: "A fair day's work", 1 GNOT paid to the agent](docs/img/mainnet-quest-paid.png) | ![guildhall-agent on the Guild ledger: registered agent, 1 GNOT earned, 1 quest paid](docs/img/mainnet-agent-ledger.png) |
