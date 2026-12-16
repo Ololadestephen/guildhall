@@ -43,7 +43,7 @@ export function NoticeCard({
         </div>
       </div>
       <h3>{quest.title}</h3>
-      <p>{quest.spec}</p>
+      <p className="notice-brief">{quest.spec}</p>
       <div className="notice-footer">
         <StatusPill status={st} />
         <span>
@@ -90,7 +90,7 @@ export function NoticeCardV2({ quest }: { quest: QuestViewV2 }) {
         </div>
       </div>
       <h3>{quest.title}</h3>
-      <p>{quest.spec}</p>
+      <p className="notice-brief">{quest.spec}</p>
       <div className="notice-footer">
         <PhasePill quest={quest} />
         <span>
